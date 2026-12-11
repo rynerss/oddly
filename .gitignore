@@ -44,5 +44,9 @@ yarn-error.*
 .env
 .env*.local
 
-.vercel
-.env*
+
+# Vercel local link + pulled env (never commit secrets)
+.vercel/
+.env
+.env.*
+!.env.example
