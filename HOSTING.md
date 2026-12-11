@@ -3,8 +3,7 @@
 Oddly is a single-page app (the same `index.html` serves every route).
 A host can serve it with the SPA fallback below. On `https://` the browser
 can install it as a PWA and reopen it offline (pass-the-phone and
-seed-link play). Online rooms run on the same host through the `/api/ws`
-WebSocket function (see below); offline play needs no server at all.
+seed-link play). Online rooms need the relay server in `server/`.
 
 ## Build
 
@@ -53,37 +52,26 @@ Ready-made configs are in this repo:
 The web build reaches the relay at, in order:
 
 1. `EXPO_PUBLIC_MULTIPLAYER_URL` — baked in at build time. For production set it **before** `npm run build:web`, e.g. `EXPO_PUBLIC_MULTIPLAYER_URL=wss://game.example.com`. Then rebuild.
-2. Otherwise, on an `https://` page it defaults to `wss://<same-host>/api/ws`.
+2. Otherwise, on an `https://` page it defaults to `wss://<same-host>` (the host must proxy WebSockets to the relay).
 
-The deployed build serves the relay from the same origin: `api/ws.ts` is a
-Vercel Function (Node `ws`) that exports the shared handler in
-`server/src/handler.ts`. `api/health.ts` answers `GET /api/health`.
-A socket lasts at most 300 seconds on the Hobby plan, so the client pings
-every 25 seconds and reconnects with its guest token to resume its seat.
+If neither is set, online play stays hidden and the game runs fully offline (pass-the-phone + seed invite links).
 
-GitHub Pages / Netlify / Cloudflare Pages cannot hold a WebSocket function.
-For those, run the relay as its own process and set
-`EXPO_PUBLIC_MULTIPLAYER_URL=wss://<relay-host>` before building:
+Relay server (`server/`): Node ≥ 20.
 
 ```sh
 cd server && npm i
 PORT=4174 npm start        # DATABASE_URL (Neon Postgres) optional; in-memory otherwise
 ```
 
-On Vercel, connect Neon (Marketplace) so `DATABASE_URL` is set and rooms
-survive function restarts. Without it the function keeps rooms in memory
-for as long as it stays warm.
-
-- Health: `GET /api/health` → `{"ok":true}` (local server: `/health`).
-- WebSocket endpoint: `wss://<host>/api/ws` on Vercel; `wss://<host>/` for the standalone server.
+- Health: `GET /health` → `{"ok":true,...}`
+- WebSocket endpoint: `wss://<host>/` upgrade on the same port (proxy it if the relay sits behind the static host).
 - Do not cache WebSocket traffic. The service worker never intercepts it.
 
 ## Build-time env (all optional, public values only)
 
 | Variable | Use |
 |---|---|
-| `EXPO_PUBLIC_MULTIPLAYER_URL` | `wss://...` relay address. Leave unset on `https://` to use the same-host `/api/ws` default. Do **not** set it to `ws://localhost:4174` in a production build. |
-| `DATABASE_URL` | Neon Postgres connection string (Vercel Marketplace sets this). Optional; without it rooms live in memory. |
+| `EXPO_PUBLIC_MULTIPLAYER_URL` | `wss://...` relay address. Leave unset on `https://` to use the same-host default. Do **not** set it to `ws://localhost:4174` in a production build. |
 | `EXPO_PUBLIC_DONATE_PAYSTACK_URL` | Donation link (defaults in code). |
 | `EXPO_PUBLIC_DONATE_NOWPAYMENTS_URL` | Donation link (defaults in code). |
 | `EXPO_PUBLIC_DONATE_CURRENCY` | Donation display currency. |
