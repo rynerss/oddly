@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Oddly",
+    "slug": "oddly",
+    "version": "0.1.0",
+    "scheme": "oddly",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#150E20",
+    "assetBundlePatterns": ["assets/**", "src/content/packs/**"],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.oddly.game"
+    },
+    "android": {
+      "package": "com.oddly.game",
+      "adaptiveIcon": {
+        "backgroundColor": "#FF5A3C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Oddly uses the camera only to scan a host invite QR code. No photos are taken or stored.",
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "short_name": "Oddly",
+  "name": "Oddly — party games for couples and friends",
+  "description": "One phone pass-around party games. No accounts, no setup. Play in a browser or install the app.",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#150E20",
+  "background_color": "#150E20"
+}

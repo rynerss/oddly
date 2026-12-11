@@ -1,0 +1,27 @@
+# Oddly — host headers (Netlify / Cloudflare Pages use this file format).
+# Copy this file into dist/ if your host does not read it from public/.
+# Expo copies public/* into the build output automatically.
+
+/index.html
+  Cache-Control: no-cache, must-revalidate
+  X-Content-Type-Options: nosniff
+
+/manifest.json
+  Cache-Control: public, max-age=86400
+  Content-Type: application/manifest+json; charset=utf-8
+
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+  Service-Worker-Allowed: /
+
+/favicon.ico
+  Cache-Control: public, max-age=604800
+
+/_expo/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/icon-*.png
+  Cache-Control: public, max-age=604800

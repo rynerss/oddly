@@ -1,0 +1,128 @@
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+
+import type { ModeId } from '@/game/types';
+import { useGame } from '@/state/GameProvider';
+import type { TKey } from '@/i18n';
+import { useSound } from '@/platform/SoundProvider';
+import { useTheme } from '@/theme/ThemeProvider';
+import { radius, space } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
+import { Screen } from '@/ui/Screen';
+import { Sheet } from '@/ui/Sheet';
+import { T } from '@/ui/Type';
+import { OddOneOutRoundView } from '@/screens/OddOneOut';
+import { SameQuestionRoundView } from '@/screens/SameQuestion';
+import { KnowMeRoundView, WhoSaidSorryRoundView } from '@/screens/Couples';
+import { DeeperRoundView } from '@/screens/Deeper';
+import { DareRoundView } from '@/screens/DareDice';
+import { RoundTop } from '@/screens/shared';
+
+export default function PlayScreen() {
+  const { session, round, roundError, dispatch, endSession, t } = useGame();
+  const { palette } = useTheme();
+  const sound = useSound();
+  const [endOpen, setEndOpen] = useState(false);
+
+  useEffect(() => {
+    if (round?.finished) router.replace('/result');
+  }, [round?.finished]);
+
+  if (!session || !round) {
+    if (roundError) {
+      return (
+        <Screen>
+          <View style={{ flex: 1, justifyContent: 'center', gap: space.lg }}>
+            <T variant="display" center>
+              {t('errors.round')}
+            </T>
+            <T variant="body" tone="soft" center>
+              {t('errors.roundBody')}
+            </T>
+            <Button label={t('common.back')} onPress={() => router.replace('/')} full />
+          </View>
+        </Screen>
+      );
+    }
+    return (
+      <Screen>
+        <View style={{ flex: 1, justifyContent: 'center', gap: space.lg }}>
+          <T variant="body" tone="soft" center>
+            {t('common.loading')}
+          </T>
+          <Button label={t('common.back')} onPress={() => router.replace('/')} full />
+        </View>
+      </Screen>
+    );
+  }
+
+  const body = (() => {
+    switch (round.mode) {
+      case 'odd-one-out':
+        return <OddOneOutRoundView session={session} round={round} dispatch={dispatch} />;
+      case 'same-question':
+        return <SameQuestionRoundView session={session} round={round} dispatch={dispatch} />;
+      case 'who-said-sorry-first':
+        return <WhoSaidSorryRoundView session={session} round={round} dispatch={dispatch} />;
+      case 'know-me':
+        return <KnowMeRoundView session={session} round={round} dispatch={dispatch} />;
+      case 'deeper':
+        return <DeeperRoundView session={session} round={round} dispatch={dispatch} />;
+      case 'dare-dice':
+        return <DareRoundView session={session} round={round} dispatch={dispatch} />;
+      default:
+        return null;
+    }
+  })();
+
+  return (
+    <View style={{ flex: 1 }}>
+    <Screen
+      contentStyle={{
+        paddingBottom:
+          round.mode === 'odd-one-out' && round.stage === 'secret'
+            ? space.lg
+            : round.mode === 'same-question' && round.stage === 'secret'
+              ? space.lg
+              : round.mode === 'who-said-sorry-first' || round.mode === 'know-me'
+                ? space.lg
+                : space.xl,
+      }}
+    >
+      <RoundTop
+        label={`${t('common.round', { count: round.roundNumber })} · ${t(`mode.${round.mode}.title` as TKey)}`}
+        closeLabel={t('common.a11yClose')}
+        onEnd={() => {
+          sound('tap');
+          setEndOpen(true);
+        }}
+      />
+      {body}
+
+    </Screen>
+    <Sheet visible={endOpen} onClose={() => setEndOpen(false)} closeLabel={t('common.close')}>
+            <T variant="title">{t('end.title')}</T>
+            <T variant="small" tone="soft">
+              {t('end.body')}
+            </T>
+            <View style={{ gap: space.sm, marginTop: space.sm }}>
+              <Button label={t('end.keep')} full onPress={() => setEndOpen(false)} />
+              <Button
+                label={t('end.confirm')}
+                variant="ghost"
+                full
+                onPress={() => {
+                  setEndOpen(false);
+                  endSession();
+                  router.replace('/');
+                }}
+              />
+            </View>
+    </Sheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+});

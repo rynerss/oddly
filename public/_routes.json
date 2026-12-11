@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "include": ["/*"],
+  "exclude": [
+    "/_expo/*",
+    "/assets/*",
+    "/index.html",
+    "/manifest.json",
+    "/sw.js",
+    "/favicon.ico",
+    "/icon-192.png",
+    "/icon-512.png",
+    "/icon-maskable-512.png",
+    "/_headers",
+    "/_redirects",
+    "/metadata.json"
+  ]
+}

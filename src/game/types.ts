@@ -1,0 +1,173 @@
+import type { Heat, Lane, ModeId } from '@/content/types';
+
+export type { Heat, Lane, ModeId };
+
+export interface Player {
+  id: string;
+  name: string;
+  /** Index into src/ui/avatar.ts AVATARS. */
+  avatar: number;
+  score: number;
+  /** Own-phone multiplayer: this seat joins on their own device. */
+  ownPhone?: boolean;
+}
+
+export interface GameSettings {
+  packId: string;
+  /** Odd One Out: 1–3 impostors (clamped to player count). */
+  impostors: number;
+  /** Impostor only sees the category, never the word. */
+  blindImpostor: boolean;
+  /** Discussion timer in seconds, 0 = off. */
+  timerSeconds: number;
+  /** Gatherings forces this on. */
+  familyFriendly: boolean;
+  /** Couples content heat. */
+  heat: Heat;
+  /** Skip handoff screens between players in large groups. */
+  quickDeal: boolean;
+  skipTokens: number;
+}
+
+export interface Session {
+  id: string;
+  lane: Lane;
+  mode: ModeId;
+  players: Player[];
+  settings: GameSettings;
+  roundNumber: number;
+  /** Item ids already used this game night, so packs do not repeat. */
+  usedItemIds: string[];
+  createdAt: number;
+  /**
+   * Own-phone multiplayer: ids of seats playing on their own device
+   * (joined by QR/link). Empty/absent = classic pass-the-phone.
+   */
+  ownPlayerIds?: string[];
+  /** Seat index this device is playing as (invite games only). */
+  mySeatIndex?: number | null;
+  /** Deterministic deal seed for invite/challenge games, so every phone deals the same round. */
+  seed?: number;
+}
+
+export interface RoundBase {
+  id: string;
+  mode: ModeId;
+  packId: string;
+  roundNumber: number;
+  points: Record<string, number>;
+  finished: boolean;
+  /** Content items used by this round, so a game night avoids repeats. */
+  sourceIds: string[];
+}
+
+export type OddOneOutStage = 'handoff' | 'secret' | 'clues' | 'vote' | 'guess' | 'result';
+
+export interface OddOneOutRound extends RoundBase {
+  mode: 'odd-one-out';
+  stage: OddOneOutStage;
+  word: string;
+  /** What a sighted impostor is shown instead of the real word. */
+  decoyWord: string;
+  category: string;
+  impostorIds: string[];
+  revealIndex: number;
+  secretVisible: boolean;
+  /** vote target ids, set by the group. */
+  accusedIds: string[];
+  /** Optional clue words logged for the share card. */
+  clues: Record<string, string>;
+  guesserId: string;
+  guess: string | null;
+  caughtIds: string[];
+  crewWon: boolean;
+  /** Word + three decoys, so the impostor can guess with one tap. */
+  guessOptions: string[];
+}
+
+export type SameQuestionStage = 'handoff' | 'secret' | 'discuss' | 'vote' | 'result';
+
+export interface SameQuestionRound extends RoundBase {
+  mode: 'same-question';
+  stage: SameQuestionStage;
+  samePrompt: string;
+  oddPrompt: string;
+  category: string;
+  oddPlayerId: string;
+  revealIndex: number;
+  secretVisible: boolean;
+  accusedId: string | null;
+  caught: boolean;
+}
+
+export type WhoSaidStage = 'pick' | 'result';
+
+export interface WhoSaidSorryRound extends RoundBase {
+  mode: 'who-said-sorry-first';
+  stage: WhoSaidStage;
+  prompt: string;
+  picks: Record<string, string>;
+  pickerIndex: number;
+  matched: boolean;
+}
+
+export type KnowMeStage = 'answer' | 'guess' | 'result';
+
+export interface KnowMeRound extends RoundBase {
+  mode: 'know-me';
+  stage: KnowMeStage;
+  question: string;
+  options: string[];
+  actorId: string;
+  answerIndex: number | null;
+  guessIndex: number | null;
+  matched: boolean;
+}
+
+export interface DeeperRound extends RoundBase {
+  mode: 'deeper';
+  stage: 'card' | 'result';
+  heat: Heat;
+  cardIds: string[];
+  cardIndex: number;
+  escalated: boolean;
+  endedByUser: boolean;
+}
+
+export interface DareDiceRound extends RoundBase {
+  mode: 'dare-dice';
+  stage: 'roll' | 'dare' | 'result';
+  rollerIndex: number;
+  die: number | null;
+  dareId: string | null;
+  completed: string[];
+  skipped: string[];
+  skipTokens: number;
+}
+
+export type Round =
+  | OddOneOutRound
+  | SameQuestionRound
+  | WhoSaidSorryRound
+  | KnowMeRound
+  | DeeperRound
+  | DareDiceRound;
+
+export type RoundAction =
+  | { type: 'reveal' }
+  | { type: 'hide' }
+  | { type: 'start-clues' }
+  | { type: 'accuse'; playerId: string }
+  | { type: 'submit-vote' }
+  | { type: 'guess'; word: string }
+  | { type: 'pick'; playerId: string }
+  | { type: 'pick-option'; index: number }
+  | { type: 'set-clue'; playerId: string; clue: string }
+  | { type: 'next' }
+  | { type: 'escalate' }
+  | { type: 'end' }
+  | { type: 'roll' }
+  | { type: 'complete-dare' }
+  | { type: 'skip-dare' }
+  /** Own-phone local advance past another seat's secret stage (no sync). */
+  | { type: 'skip-secret'; toIndex?: number };

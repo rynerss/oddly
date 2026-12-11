@@ -1,0 +1,3 @@
+# Oddly — SPA fallback (Netlify / Cloudflare Pages).
+# Every unknown page path serves the app shell; the router takes over.
+/*    /index.html   200

@@ -1,0 +1,518 @@
+import React, { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Redirect, router } from 'expo-router';
+
+import type { ChallengePayload } from '@/game/link';
+import { displayCode, shareLink, challengeUrl } from '@/game/link';
+import { randomSeed } from '@/game/random';
+import { normalizeWord } from '@/game/scoring';
+import type { Round, Session } from '@/game/types';
+import { useGame } from '@/state/GameProvider';
+import type { TKey } from '@/i18n';
+import { copyText, shareText } from '@/platform/share';
+import { useTheme } from '@/theme/ThemeProvider';
+import { radius, space } from '@/theme/tokens';
+import { Avatar } from '@/ui/Avatar';
+import { Button } from '@/ui/Button';
+import { Card, Chip } from '@/ui/Card';
+import { Icon } from '@/ui/Icon';
+import { IconButton } from '@/ui/IconButton';
+import { Screen, TopBar } from '@/ui/Screen';
+import { Sheet } from '@/ui/Sheet';
+import { ShareCard } from '@/ui/ShareCard';
+import { T } from '@/ui/Type';
+import { ScoreRows } from '@/screens/shared';
+
+export default function ResultScreen() {
+  const { session, round, t, nextRound, endSession, prefs, stats } = useGame();
+  const { palette } = useTheme();
+  const [rematchOpen, setRematchOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [shareError, setShareError] = useState(false);
+  const seed = useMemo(() => randomSeed(), [round?.id]);
+
+  if (!session || !round) return <Redirect href="/" />;
+
+  const challenge: ChallengePayload | null =
+    round.mode === 'odd-one-out' || round.mode === 'same-question'
+      ? { version: 1, mode: round.mode, packId: round.packId, seed, players: session.players.length }
+      : null;
+
+  const groupAnswer =
+    round.mode === 'odd-one-out' ? round.word : round.mode === 'same-question' ? round.oddPrompt : '';
+  const groupAnswerLabel =
+    round.mode === 'odd-one-out' ? t('result.theWord') : t('result.oddQuestion');
+  const coupleAnswerLabel = (() => {
+    if (round.mode === 'who-said-sorry-first') return t('mode.who-said-sorry-first.tagline');
+    if (round.mode === 'know-me') {
+      const actor = session.players.find((player) => player.id === round.actorId);
+      return t('result.knowMeAnswer', { name: actor?.name ?? '' });
+    }
+    if (round.mode === 'deeper') return t('setup.heat');
+    return t('result.total');
+  })();
+  const coupleAnswer = (() => {
+    if (round.mode === 'who-said-sorry-first') return round.prompt;
+    if (round.mode === 'know-me') {
+      return round.answerIndex !== null ? round.options[round.answerIndex] : '—';
+    }
+    if (round.mode === 'deeper') {
+      return t(
+        round.heat === 'sweet' ? 'setup.heatSweet' : round.heat === 'spicy' ? 'setup.heatSpicy' : 'setup.heatDeep',
+      );
+    }
+    return `${session.players.reduce((sum, player) => sum + player.score, 0)}`;
+  })();
+
+  const groupClues =
+    round.mode === 'odd-one-out'                ? session.players.map((player) => ({
+                    name: player.name,
+                    text: round.clues[player.id],
+                    avatar: player.avatar,
+                  }))
+                : undefined;
+
+  const onCopy = async () => {
+    if (!challenge) return;
+    const ok = await copyText(challengeUrl(challenge));
+    setCopied(ok);
+    setShareError(!ok);
+    if (ok) setTimeout(() => setCopied(false), 2200);
+  };
+
+  const onShare = async () => {
+    if (!challenge) return;
+    const result = await shareText(t('share.challenge'), shareLink(challenge));
+    setCopied(result === 'copied');
+    setShareError(result === 'failed');
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+    <Screen
+      footer={
+        <View style={{ gap: space.sm }}>
+          <Button label={t('result.rematch')} size="lg" full onPress={() => setRematchOpen(true)} />
+          <Button
+            label={t('result.change')}
+            variant="ghost"
+            full
+            onPress={() => {
+              endSession();
+              router.replace('/');
+            }}
+          />
+        </View>
+      }
+    >
+      <TopBar
+        title={t('common.round', { count: round.roundNumber })}
+        right={
+          <IconButton
+            name="close"
+            accessibilityLabel={t('common.a11yClose')}
+            onPress={() => {
+              endSession();
+              router.replace('/');
+            }}
+          />
+        }
+      />
+
+      <ResultBody round={round} session={session} />
+
+      {challenge ? (
+        <View style={{ gap: space.md }}>
+          <View style={styles.sectionHead}>
+            <T variant="label" tone="soft">
+              {t('result.share')}
+            </T>
+            <Chip label={t('share.code', { code: displayCode(seed) })} tone="locked" />
+          </View>
+          <ShareCard
+            variant="group"
+            kicker={t(`mode.${round.mode}.title` as TKey)}
+            headline={round.mode === 'odd-one-out' ? t('share.headlineOdd') : t('share.headlineSame')}
+            clues={groupClues?.filter((clue) => clue.text?.trim())}
+            answerLabel={groupAnswerLabel}
+            answer={groupAnswer}
+            code={displayCode(seed)}
+            players={session.players}
+          />
+          <View style={styles.shareRow}>
+            <Button label={copied ? t('share.copied') : t('share.copy')} onPress={onCopy} style={{ flex: 1 }} icon={<Icon name="copy" size={16} color={palette.primaryInk} />} />
+            <Button
+              label={t('share.share')}
+              variant="secondary"
+              onPress={onShare}
+              style={{ flex: 1 }}
+              icon={<Icon name="share" size={16} color={palette.ink} />}
+            />
+          </View>
+          <T variant="caption" tone="faint" center>
+            {shareError ? t('challenge.bad') : t('share.hint')}
+          </T>
+        </View>
+      ) : (
+        <View style={{ gap: space.md }}>
+          <View style={styles.sectionHead}>
+            <T variant="label" tone="soft">
+              {t('result.streak', { count: Math.max(1, stats.streak) })}
+            </T>
+            <Chip label={t('share.roundCard')} tone="locked" />
+          </View>
+          <ShareCard
+            variant="couple"
+            kicker={t(`mode.${round.mode}.title` as TKey)}
+            headline={nightHeadline(round, t)}
+            answerLabel={coupleAnswerLabel}
+            answer={coupleAnswer}
+            code={`#${stats.gameNights}`}
+            players={session.players}
+          />
+          <T variant="caption" tone="faint" center>
+            {t('share.reelHint')}
+          </T>
+        </View>
+      )}
+
+      <SupportNudge />
+
+    </Screen>
+    <Sheet visible={rematchOpen} onClose={() => setRematchOpen(false)} closeLabel={t('common.close')}>
+            <View style={styles.sheetHead}>
+              <T variant="title" style={{ flex: 1 }}>
+                {t('result.rematch')}
+              </T>
+              <Avatar index={session.players[0]?.avatar ?? 0} size={40} />
+            </View>
+            <T variant="small" tone="soft">
+              {t('result.rematchBody')}
+            </T>
+            <View style={styles.rematchPlayers}>
+              {session.players.slice(0, 8).map((player) => (
+                <Chip key={player.id} label={player.name} tone="locked" />
+              ))}
+              {session.players.length > 8 ? <Chip label={`+${session.players.length - 8}`} tone="locked" /> : null}
+            </View>
+            <View style={{ gap: space.sm, marginTop: space.sm }}>
+              <Button
+                label={t('result.dealAgain')}
+                size="lg"
+                full
+                onPress={() => {
+                  setRematchOpen(false);
+                  if (nextRound()) router.replace('/play');
+                }}
+              />
+              <Button
+                label={t('result.change')}
+                variant="ghost"
+                full
+                onPress={() => {
+                  setRematchOpen(false);
+                  endSession();
+                  router.replace('/');
+                }}
+              />
+            </View>
+    </Sheet>
+    </View>
+  );
+}
+
+function nightHeadline(round: Round, t: (key: TKey, vars?: Record<string, string | number>) => string): string {
+  if (round.mode === 'deeper') return t('result.cards', { count: round.cardIndex + 1 });
+  if (round.mode === 'dare-dice') return t('result.dareDone', { count: round.completed.length });
+  if (round.mode === 'know-me') return round.matched ? t('result.match') : t('result.noMatch');
+  if (round.mode === 'who-said-sorry-first') return round.matched ? t('result.match') : t('result.noMatch');
+  return t('result.streak', { count: 1 });
+}
+
+function ResultBody({ round, session }: { round: Round; session: Session }) {
+  const { t } = useGame();
+  const { palette } = useTheme();
+
+  if (round.mode === 'odd-one-out') {
+    const names = round.impostorIds
+      .map((id) => session.players.find((player) => player.id === id)?.name)
+      .filter(Boolean)
+      .join(' & ');
+    const guessCorrect = round.guess ? normalizeWord(round.guess) === normalizeWord(round.word) : false;
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={styles.hero}>
+          <T variant="label" tone={round.crewWon ? 'good' : 'primary'}>
+            {round.crewWon ? t('result.crewWins') : t('result.impostorWins')}
+          </T>
+          <T variant="display">
+            {t(round.impostorIds.length > 1 ? 'result.impostorsMany' : 'result.impostorsOne', { names })}
+          </T>
+          <T variant="small" tone="soft">
+            {round.crewWon ? t('result.allCaught') : t('result.someFree', { count: round.impostorIds.length - round.caughtIds.length })}
+          </T>
+        </View>
+
+        <Card style={{ gap: space.sm }}>
+          <T variant="label" tone="soft">
+            {t('result.theWord')}
+          </T>
+          <T variant="display" tone="primary">
+            {round.word}
+          </T>
+          <Chip label={round.category} tone="locked" />
+          {round.guess ? (
+            <View style={[styles.guessRow, { borderTopColor: palette.line }]}>
+              <T variant="small" tone="soft" style={{ flex: 1 }} numberOfLines={1}>
+                {t('result.theirGuess')}: {round.guess}
+              </T>
+              <Chip label={guessCorrect ? t('result.correct') : t('result.wrong')} tone={guessCorrect ? 'good' : 'locked'} />
+            </View>
+          ) : null}
+        </Card>
+
+        <Card style={{ gap: space.xs }}>
+          <T variant="label" tone="soft">
+            {t('result.points')}
+          </T>
+          <ScoreRows players={session.players} points={round.points} />
+        </Card>
+
+        <Card style={{ gap: space.xs }} tint="sunken">
+          <T variant="label" tone="soft">
+            {t('result.total')}
+          </T>
+          <ScoreRows players={session.players} />
+        </Card>
+      </View>
+    );
+  }
+
+  if (round.mode === 'same-question') {
+    const oddPlayer = session.players.find((player) => player.id === round.oddPlayerId);
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={styles.hero}>
+          <T variant="label" tone={round.caught ? 'good' : 'primary'}>
+            {round.caught ? t('result.crewWins') : t('result.impostorWins')}
+          </T>
+          <T variant="display">
+            {t('result.impostorsOne', { names: oddPlayer?.name ?? '' })}
+          </T>
+          <T variant="small" tone="soft">
+            {t('mode.same-question.step3')}
+          </T>
+        </View>
+        <Card style={{ gap: space.sm }}>
+          <Chip label={round.category} tone="locked" />
+          <View style={{ gap: 4 }}>
+            <T variant="label" tone="faint">
+              {t('secret.yourQuestion')}
+            </T>
+            <T variant="body">{round.samePrompt}</T>
+          </View>
+          <View style={[styles.guessRow, { borderTopColor: palette.line }]}>
+            <T variant="body" style={{ flex: 1 }}>
+              {round.oddPrompt}
+            </T>
+            <Chip label={oddPlayer?.name ?? ''} tone="primary" />
+          </View>
+        </Card>
+        <Card style={{ gap: space.xs }}>
+          <T variant="label" tone="soft">
+            {t('result.points')}
+          </T>
+          <ScoreRows players={session.players} points={round.points} />
+        </Card>
+        <Card style={{ gap: space.xs }} tint="sunken">
+          <T variant="label" tone="soft">
+            {t('result.total')}
+          </T>
+          <ScoreRows players={session.players} />
+        </Card>
+      </View>
+    );
+  }
+
+  if (round.mode === 'who-said-sorry-first') {
+    const [a, b] = session.players;
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={styles.hero}>
+          <T variant="label" tone={round.matched ? 'good' : 'primary'}>
+            {round.matched ? t('result.match') : t('result.noMatch')}
+          </T>
+          <T variant="title">{round.prompt}</T>
+        </View>
+        <Card style={{ gap: space.sm }}>
+          {a && b ? (
+            <>
+              <PickLine a={a} b={b} picks={round.picks} />
+              <PickLine a={b} b={a} picks={round.picks} />
+            </>
+          ) : null}
+        </Card>
+        <Card style={{ gap: space.xs }}>
+          <T variant="label" tone="soft">
+            {t('result.points')}
+          </T>
+          <ScoreRows players={session.players} points={round.points} />
+        </Card>
+      </View>
+    );
+  }
+
+  if (round.mode === 'know-me') {
+    const actor = session.players.find((player) => player.id === round.actorId);
+    const partner = session.players.find((player) => player.id !== round.actorId);
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={styles.hero}>
+          <T variant="label" tone={round.matched ? 'good' : 'primary'}>
+            {round.matched ? t('result.match') : t('result.noMatch')}
+          </T>
+          <T variant="title">{round.question}</T>
+        </View>
+        <Card style={{ gap: space.md }}>
+          <AnswerRow
+            label={t('result.knowMeAnswer', { name: actor?.name ?? '' })}
+            value={round.answerIndex !== null ? round.options[round.answerIndex] : '—'}
+            avatar={actor?.avatar ?? 0}
+          />
+          <AnswerRow
+            label={t('result.knowMeGuess', { name: partner?.name ?? '' })}
+            value={round.guessIndex !== null ? round.options[round.guessIndex] : '—'}
+            avatar={partner?.avatar ?? 1}
+          />
+        </Card>
+        <Card style={{ gap: space.xs }}>
+          <T variant="label" tone="soft">
+            {t('result.points')}
+          </T>
+          <ScoreRows players={session.players} points={round.points} />
+        </Card>
+      </View>
+    );
+  }
+
+  if (round.mode === 'deeper') {
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={styles.hero}>
+          <T variant="label" tone="primary">
+            {t('result.cards', { count: round.cardIndex + 1 })}
+          </T>
+          <T variant="display">{t('result.deeperTitle')}</T>
+          <T variant="small" tone="soft">
+            {t('result.deeperBody')}
+          </T>
+        </View>
+        <View style={styles.heatRow}>
+          <Chip
+            label={t(
+              round.heat === 'sweet' ? 'setup.heatSweet' : round.heat === 'spicy' ? 'setup.heatSpicy' : 'setup.heatDeep',
+            )}
+            tone={round.heat === 'deep' ? 'accent' : 'sun'}
+          />
+          <Chip label={t('mode.deeper.tagline')} tone="locked" />
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: space.md }}>
+      <View style={styles.hero}>
+        <T variant="label" tone="primary">
+          {t('mode.dare-dice.tagline')}
+        </T>
+        <T variant="display">{t('result.dareDone', { count: round.completed.length })}</T>
+        <T variant="small" tone="soft">
+          {t('result.skipsLeft', { count: round.skipTokens })}
+        </T>
+      </View>
+      <Card style={{ gap: space.xs }}>
+        <T variant="label" tone="soft">
+          {t('result.total')}
+        </T>
+        <ScoreRows players={session.players} points={round.points} />
+      </Card>
+    </View>
+  );
+}
+
+function PickLine({
+  a,
+  b,
+  picks,
+}: {
+  a: { id: string; name: string; avatar: number };
+  b: { id: string; name: string; avatar: number };
+  picks: Record<string, string>;
+}) {
+  const { t } = useGame();
+  const pickedId = picks[a.id];
+  const pickedName = pickedId === b.id ? b.name : a.name;
+  return (
+    <View style={styles.pickLine}>
+      <Avatar index={a.avatar} size={34} />
+      <T variant="small" style={{ flex: 1 }} numberOfLines={1}>
+        {t('result.pickA', { a: a.name, b: pickedName })}
+      </T>
+    </View>
+  );
+}
+
+function AnswerRow({ label, value, avatar }: { label: string; value: string; avatar: number }) {
+  return (
+    <View style={styles.pickLine}>
+      <Avatar index={avatar} size={34} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <T variant="caption" tone="faint">
+          {label}
+        </T>
+        <T variant="bodyBold">{value}</T>
+      </View>
+    </View>
+  );
+}
+
+function SupportNudge() {
+  const { t } = useGame();
+  const { palette } = useTheme();
+  return (
+    <Card style={{ gap: space.sm, backgroundColor: palette.primary + '12', borderColor: palette.primary + '33' }}>
+      <View style={styles.adHead}>
+        <Chip label={t('support.kicker')} tone="sun" icon="sparkle" />
+      </View>
+      <T variant="headline">{t('support.title')}</T>
+      <T variant="small" tone="soft">
+        {t('support.body')}
+      </T>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('support.cta')}
+        onPress={() => router.push('/support')}
+        style={styles.adCta}
+      >
+        <T variant="bodyBold" tone="primary">
+          {t('support.cta')}
+        </T>
+        <Icon name="chevron" size={16} color={palette.primary} />
+      </Pressable>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  hero: { gap: space.xs },
+  guessRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderTopWidth: 1, paddingTop: space.sm, marginTop: space.xs },
+  pickLine: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: 4 },
+  heatRow: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
+  shareRow: { flexDirection: 'row', gap: space.sm },
+  adHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  adCta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  sheetHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  rematchPlayers: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: space.sm },
+});
