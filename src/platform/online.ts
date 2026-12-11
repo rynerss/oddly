@@ -17,10 +17,11 @@ const NAME_KEY = 'oddly:guestName';
 export function multiplayerUrl(): string | null {
   const url = process.env.EXPO_PUBLIC_MULTIPLAYER_URL?.trim();
   if (url) return url;
-  // Production web default: same host, secure socket. This lets a hosted
-  // PWA reach its relay with no build-time env value at all.
+  // Production web default: same host, secure socket. The deployed web app
+  // serves its relay from the same origin at /api/ws (Vercel Function),
+  // so no build-time env value is needed.
   if (typeof window !== 'undefined' && window.location?.protocol === 'https:') {
-    return `wss://${window.location.hostname}`;
+    return `wss://${window.location.hostname}/api/ws`;
   }
   return null;
 }
@@ -64,6 +65,7 @@ export function createOnlineClient(): OnlineClient | null {
   let socket: WebSocket | null = null;
   let closedByUser = false;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   /** Messages sent before the socket opens are queued and flushed on open,
    *  so auth → create/join issued right at first connect are not lost. */
   const outbox: ClientMessage[] = [];
@@ -86,6 +88,19 @@ export function createOnlineClient(): OnlineClient | null {
       return;
     }
     socket = ws;
+    // Keepalive: a ping every 25s stops idle proxies and the host from
+    // dropping the socket, and forces a timely reconnect if the host
+    // reaches its own connection limit (Vercel caps a socket at 300s).
+    if (keepaliveTimer) clearInterval(keepaliveTimer);
+    keepaliveTimer = setInterval(() => {
+      if (socket === ws && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(JSON.stringify({ type: 'ping' }));
+        } catch {
+          // Socket is closing; onclose handles reconnect.
+        }
+      }
+    }, 25000);
     ws.onopen = () => {
       if (socket !== ws) return; // stale socket from an earlier connect
       emitStatus('open');
@@ -110,6 +125,10 @@ export function createOnlineClient(): OnlineClient | null {
     };
     ws.onclose = () => {
       if (socket !== ws) return; // a newer socket already owns the client
+      if (keepaliveTimer) {
+        clearInterval(keepaliveTimer);
+        keepaliveTimer = null;
+      }
       socket = null;
       emitStatus('closed');
       if (!closedByUser) scheduleReconnect();
@@ -138,6 +157,10 @@ export function createOnlineClient(): OnlineClient | null {
       closedByUser = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = null;
+      if (keepaliveTimer) {
+        clearInterval(keepaliveTimer);
+        keepaliveTimer = null;
+      }
       try {
         socket?.close();
       } catch {
