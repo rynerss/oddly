@@ -12,7 +12,6 @@ import { T } from '@/ui/Type';
 import { useSound } from '@/platform/SoundProvider';
 
 import { CluesView } from './CluesView';
-import { hasOwnPhoneMode, isOwnPhoneSeat, mySeatIndexOf, OwnPhoneWaiting, OwnPhoneWaitingStage } from './OwnPhone';
 import { HandoffScreen, SecretScreen } from './shared';
 import { VoteView } from './VoteView';
 
@@ -28,26 +27,6 @@ export function OddOneOutRoundView(props: {
   const [guess, setGuess] = useState<string | null>(null);
   const player = session.players[Math.min(round.revealIndex, session.players.length - 1)];
   const total = session.players.length;
-  const myIndex = mySeatIndexOf(session);
-  const ownMode = hasOwnPhoneMode(session);
-  const currentIsOwnSeat = isOwnPhoneSeat(session, round.revealIndex);
-  const isMyTurn = myIndex >= 0 && round.revealIndex === myIndex;
-  // On a joiner/watch phone, never show another player's secret. The local
-  // cursor can skip straight to this device's seat (or past all secrets).
-  const hideSecretFromMe = ownMode && myIndex >= 0 && !isMyTurn;
-
-  if (round.stage === 'handoff' && ownMode && (hideSecretFromMe || currentIsOwnSeat)) {
-    return (
-      <OwnPhoneWaiting
-        player={player}
-        myIndex={myIndex}
-        total={total}
-        doneStageLabel={t('own.skipToClues')}
-        onSkipToMine={myIndex >= 0 && !isMyTurn ? () => dispatch({ type: 'skip-secret', toIndex: myIndex }) : undefined}
-        onSkipToClues={() => dispatch({ type: 'skip-secret', toIndex: total })}
-      />
-    );
-  }
 
   if (round.stage === 'handoff') {
     return (
@@ -58,19 +37,6 @@ export function OddOneOutRoundView(props: {
         cta={t('handoff.cta', { name: player.name })}
         privacy={t('handoff.privacy')}
         onReady={() => dispatch({ type: 'next' })}
-      />
-    );
-  }
-
-  if (round.stage === 'secret' && hideSecretFromMe) {
-    return (
-      <OwnPhoneWaiting
-        player={player}
-        myIndex={myIndex}
-        total={total}
-        doneStageLabel={t('own.skipToClues')}
-        onSkipToMine={myIndex >= 0 ? () => dispatch({ type: 'skip-secret', toIndex: myIndex }) : undefined}
-        onSkipToClues={() => dispatch({ type: 'skip-secret', toIndex: total })}
       />
     );
   }
@@ -104,17 +70,6 @@ export function OddOneOutRoundView(props: {
     );
   }
 
-  if (round.stage === 'clues' && myIndex >= 0) {
-    return (
-      <OwnPhoneWaitingStage
-        title={t('clues.title')}
-        body={t('own.discuss')}
-        actionLabel={t('clues.vote')}
-        onAction={() => dispatch({ type: 'skip-secret', toIndex: total })}
-      />
-    );
-  }
-
   if (round.stage === 'clues') {
     return (
       <CluesView
@@ -129,12 +84,6 @@ export function OddOneOutRoundView(props: {
           dispatch({ type: 'next' });
         }}
       />
-    );
-  }
-
-  if (round.stage === 'vote' && myIndex >= 0) {
-    return (
-      <OwnPhoneWaitingStage title={t('vote.titleOdd')} body={t('own.voteTogether')} />
     );
   }
 
@@ -159,11 +108,6 @@ export function OddOneOutRoundView(props: {
 
   if (round.stage === 'guess') {
     const guesser = session.players.find((entry) => entry.id === round.guesserId) ?? session.players[0];
-    const guesserIndex = session.players.findIndex((entry) => entry.id === round.guesserId);
-    const isMyGuess = myIndex >= 0 && guesserIndex === myIndex;
-    if (myIndex >= 0 && !isMyGuess) {
-      return <OwnPhoneWaitingStage title={t('guess.title', { name: guesser.name })} body={t('own.guessWait')} />;
-    }
     const submit = (word: string) => {
       sound(normalizeWord(word) === normalizeWord(round.word) ? 'win' : 'lose');
       dispatch({ type: 'guess', word });

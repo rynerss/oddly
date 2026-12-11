@@ -33,7 +33,7 @@ export default function SetupScreen() {
   const mode = (params.mode && MODE_MAP[params.mode as ModeId] ? params.mode : 'odd-one-out') as ModeId;
   const meta = laneMeta(lane);
   const modeMeta = MODE_MAP[mode];
-  const { t, seatLimit, startGame, startInviteGame, roundError, onlineAvailable, startOnlineRoom } = useGame();
+  const { t, seatLimit, startGame, roundError } = useGame();
   const { palette } = useTheme();
 
   const seatMax = Math.min(modeMeta.maxPlayers, seatLimit(lane));
@@ -48,8 +48,6 @@ export default function SetupScreen() {
   const [showSettings, setShowSettings] = useState(
     lane !== 'couples' || mode === 'deeper' || mode === 'dare-dice',
   );
-  const [hostInviteMode, setHostInviteMode] = useState(false);
-  const [onlineMode, setOnlineMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const packs = useMemo(() => packsForMode(mode, lane), [mode, lane]);
@@ -67,7 +65,7 @@ export default function SetupScreen() {
 
   const addGuest = () => {
     if (players.length >= seatMax) return;
-    setPlayers((current) => [...current, { ...makePlayer(current.length), ownPhone: hostInviteMode }]);
+    setPlayers((current) => [...current, { ...makePlayer(current.length), ownPhone: false }]);
   };
 
   const removePlayer = (id: string) => {
@@ -77,32 +75,6 @@ export default function SetupScreen() {
         .filter((player) => player.id !== id)
         .map((player, index) => ({ ...player, id: `p${index + 1}` })),
     );
-  };
-
-  const toggleOwnPhone = (id: string, value: boolean) => {
-    setPlayers((current) => current.map((player) => (player.id === id ? { ...player, ownPhone: value } : player)));
-  };
-
-  // Host QR mode: the host (first seat) stays on this phone; everyone else
-  // scans the host's code and claims their seat on their own device, unless
-  // the host explicitly marks a seat "pass the phone".
-  const setHostInvite = (enabled: boolean) => {
-    setHostInviteMode(enabled);
-    if (enabled) setOnlineMode(false);
-    if (enabled) {
-      setPlayers((current) => current.map((player, index) => ({ ...player, ownPhone: index > 0 })));
-    }
-  };
-
-  // Online room mode: the host deals locally, then opens a synced room
-  // (QR + code lobby). Every non-host seat is expected to join on its own
-  // phone; pass-the-phone seats stay available for stragglers.
-  const setOnlineRoomMode = (enabled: boolean) => {
-    setOnlineMode(enabled);
-    if (enabled) {
-      setHostInviteMode(false);
-      setPlayers((current) => current.map((player, index) => ({ ...player, ownPhone: index > 0 })));
-    }
   };
 
   const begin = () => {
@@ -116,22 +88,9 @@ export default function SetupScreen() {
       return;
     }
     const cleanPlayers = players.map((player) => ({ ...player, name: player.name.trim(), score: 0 }));
-    const useOnline = onlineMode && onlineAvailable;
-    const hasOwn = hostInviteMode || useOnline || cleanPlayers.some((player) => player.ownPhone);
-    const ok = useOnline
-      ? startInviteGame({ lane, mode, players: cleanPlayers, settings })
-      : hasOwn
-        ? startInviteGame({ lane, mode, players: cleanPlayers, settings })
-        : startGame({ lane, mode, players: cleanPlayers, settings });
+    const ok = startGame({ lane, mode, players: cleanPlayers, settings });
     if (!ok) return;
-    if (useOnline) {
-      // Session/round are in this provider's refs now; open the synced room
-      // (the lobby screen shows the QR/code and waits for presence).
-      startOnlineRoom();
-      router.replace('/room');
-    } else {
-      router.replace(hasOwn ? '/invite' : '/play');
-    }
+    router.replace('/play');
   };
 
   return (
@@ -215,34 +174,6 @@ export default function SetupScreen() {
                 ))}
               </View>
             ) : null}
-            <View style={styles.ownPhoneRow}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T variant="small" tone="soft">
-                  {index === 0 ? t('invite.hostSeat') : t('invite.toggleOwn')}
-                </T>
-                <T variant="caption" tone="faint">
-                  {index === 0 ? t('invite.hostSeatBody') : t('invite.toggleOwnBody')}
-                </T>
-              </View>
-              {index === 0 ? (
-                <Chip label={t('invite.here')} tone="locked" icon="phone" />
-              ) : (
-                <>
-                  {player.ownPhone ? <Chip label={t('invite.seatOwn')} tone="sun" icon="phone" /> : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${t('invite.toggleOwn')}: ${player.name}`}
-                    accessibilityState={{ selected: Boolean(player.ownPhone) }}
-                    onPress={() => toggleOwnPhone(player.id, !player.ownPhone)}
-                    style={[styles.ownToggle, { borderColor: player.ownPhone ? palette.primary : palette.line, backgroundColor: player.ownPhone ? palette.primary : palette.surface }]}
-                  >
-                    <T variant="label" tone={player.ownPhone ? 'primaryInk' : 'soft'}>
-                      {player.ownPhone ? t('invite.seatPass') : t('invite.seatOwn')}
-                    </T>
-                  </Pressable>
-                </>
-              )}
-            </View>
           </View>
         ))}
         {lane !== 'couples' ? (
@@ -340,21 +271,7 @@ export default function SetupScreen() {
             />
           ) : null}
 
-          <SwitchRow
-            label={t('invite.hostMode')}
-            body={t('invite.hostModeBody')}
-            value={hostInviteMode}
-            onValueChange={setHostInvite}
-          />
 
-          {onlineAvailable ? (
-            <SwitchRow
-              label={t('online.title')}
-              body={t('online.body')}
-              value={onlineMode}
-              onValueChange={setOnlineRoomMode}
-            />
-          ) : null}
 
           <SwitchRow
             label={t('setup.family')}
@@ -437,6 +354,4 @@ const styles = StyleSheet.create({
   addIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
   settingsToggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm },
   packRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1, borderRadius: radius.md, padding: space.md },
-  ownPhoneRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingBottom: space.md, paddingTop: 2 },
-  ownToggle: { borderWidth: 1, borderRadius: 999, paddingHorizontal: space.md, paddingVertical: 8, minWidth: 96, alignItems: 'center' },
 });

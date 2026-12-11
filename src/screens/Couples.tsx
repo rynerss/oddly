@@ -10,7 +10,6 @@ import { Card } from '@/ui/Card';
 import { T } from '@/ui/Type';
 
 import { ChoiceButton, HandoffScreen, PlayerTile } from './shared';
-import { mySeatIndexOf, OwnPhoneWaitingStage } from './OwnPhone';
 
 export function WhoSaidSorryRoundView(props: {
   session: Session;
@@ -21,20 +20,7 @@ export function WhoSaidSorryRoundView(props: {
   const { t } = useGame();
   const sound = useSound();
   const [handoffDone, setHandoffDone] = useState<string | null>(null);
-  const myIndex = mySeatIndexOf(session);
   const picker = session.players[Math.min(round.pickerIndex, session.players.length - 1)];
-  const pickerIndex = session.players.findIndex((entry) => entry.id === picker.id);
-  const isMyPick = myIndex >= 0 && pickerIndex === myIndex;
-  // Joiner phone: only the picker in this seat may pick; the other partner's
-  // pick would leak if shown here, so wait for the out-loud reveal instead.
-  if (myIndex >= 0 && !isMyPick) {
-    return (
-      <OwnPhoneWaitingStage
-        title={t('own.pickWait', { name: picker.name })}
-        body={t('own.pickYours')}
-      />
-    );
-  }
   const handoffKey = `${round.id}:${round.pickerIndex}`;
 
   if (round.pickerIndex > 0 && handoffDone !== handoffKey) {
@@ -100,23 +86,9 @@ export function KnowMeRoundView(props: {
   const { t } = useGame();
   const sound = useSound();
   const [guessHandoff, setGuessHandoff] = useState<string | null>(null);
-  const myIndex = mySeatIndexOf(session);
   const actor = session.players.find((player) => player.id === round.actorId) ?? session.players[0];
   const partner = session.players.find((player) => player.id !== round.actorId) ?? session.players[1];
   const handoffKey = `${round.id}:guess`;
-  const actorIndex = session.players.findIndex((entry) => entry.id === actor.id);
-  const partnerIndex = session.players.findIndex((entry) => entry.id === partner.id);
-  const isMyTurn = myIndex >= 0 && (round.stage === 'answer' ? actorIndex === myIndex : partnerIndex === myIndex);
-  if (myIndex >= 0 && !isMyTurn) {
-    const waitingFor = round.stage === 'answer' ? actor : partner;
-    return (
-      <OwnPhoneWaitingStage
-        title={t('own.pickWait', { name: waitingFor.name })}
-        body={t('own.pickYours')}
-      />
-    );
-  }
-
   if (round.stage === 'guess' && guessHandoff !== handoffKey) {
     return (
       <HandoffScreen

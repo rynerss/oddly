@@ -7,8 +7,7 @@
  * A production export (`expo export -p web`) gets a real /sw.js from the
  * checked-in `public/sw.js`, whose cache-first runtime for same-origin
  * GETs (JS/CSS/fonts/icons) is refreshed each load by revalidating the
- * app shell. It never caches WebSocket traffic (the online room relay),
- * so live multiplayer always hits the network.
+ * app shell.
  */
 import { Platform } from 'react-native';
 

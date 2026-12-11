@@ -6,7 +6,6 @@ import { useGame } from '@/state/GameProvider';
 import { useSound } from '@/platform/SoundProvider';
 
 import { CluesView } from './CluesView';
-import { isOwnPhoneSeat, mySeatIndexOf, OwnPhoneWaiting, OwnPhoneWaitingStage } from './OwnPhone';
 import { HandoffScreen, SecretScreen } from './shared';
 import { VoteView } from './VoteView';
 
@@ -20,23 +19,6 @@ export function SameQuestionRoundView(props: {
   const sound = useSound();
   const player = session.players[Math.min(round.revealIndex, session.players.length - 1)];
   const total = session.players.length;
-  const myIndex = mySeatIndexOf(session);
-  const currentIsOwnSeat = isOwnPhoneSeat(session, round.revealIndex);
-  const isMyTurn = myIndex >= 0 && round.revealIndex === myIndex;
-  const hideSecretFromMe = myIndex >= 0 && !isMyTurn;
-
-  if (round.stage === 'handoff' && (hideSecretFromMe || currentIsOwnSeat)) {
-    return (
-      <OwnPhoneWaiting
-        player={player}
-        myIndex={myIndex}
-        total={total}
-        doneStageLabel={t('own.skipToClues')}
-        onSkipToMine={myIndex >= 0 && !isMyTurn ? () => dispatch({ type: 'skip-secret', toIndex: myIndex }) : undefined}
-        onSkipToClues={() => dispatch({ type: 'skip-secret', toIndex: total })}
-      />
-    );
-  }
 
   if (round.stage === 'handoff') {
     return (
@@ -47,19 +29,6 @@ export function SameQuestionRoundView(props: {
         cta={t('handoff.cta', { name: player.name })}
         privacy={t('handoff.privacy')}
         onReady={() => dispatch({ type: 'next' })}
-      />
-    );
-  }
-
-  if (round.stage === 'secret' && hideSecretFromMe) {
-    return (
-      <OwnPhoneWaiting
-        player={player}
-        myIndex={myIndex}
-        total={total}
-        doneStageLabel={t('own.skipToClues')}
-        onSkipToMine={myIndex >= 0 ? () => dispatch({ type: 'skip-secret', toIndex: myIndex }) : undefined}
-        onSkipToClues={() => dispatch({ type: 'skip-secret', toIndex: total })}
       />
     );
   }
@@ -85,10 +54,6 @@ export function SameQuestionRoundView(props: {
     );
   }
 
-  if (round.stage === 'discuss' && myIndex >= 0) {
-    return <OwnPhoneWaitingStage title={t('clues.title')} body={t('own.discuss')} />;
-  }
-
   if (round.stage === 'discuss') {
     return (
       <CluesView
@@ -104,10 +69,6 @@ export function SameQuestionRoundView(props: {
         }}
       />
     );
-  }
-
-  if (round.stage === 'vote' && myIndex >= 0) {
-    return <OwnPhoneWaitingStage title={t('vote.titleSame')} body={t('own.voteTogether')} />;
   }
 
   if (round.stage === 'vote') {

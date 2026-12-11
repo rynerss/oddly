@@ -3,8 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
 
 import { LANES } from '@/game/modes';
-import { decodeChallenge, parseInviteInput } from '@/game/link';
-import { parseRoomInput } from '@/game/protocol';
+import { decodeChallenge } from '@/game/link';
 import type { Lane } from '@/game/types';
 import { useGame } from '@/state/GameProvider';
 import { Avatar } from '@/ui/Avatar';
@@ -22,66 +21,35 @@ const LANE_STYLE: Record<Lane, { bg: string; ink: string; soft: string; chip: st
 };
 
 export default function LanePicker() {
-  const { t, stats, setActiveLane, startChallenge, joinInvite, round, onlineAvailable, room } = useGame();
+  const { t, stats, setActiveLane, startChallenge, round } = useGame();
   const params = useLocalSearchParams<Record<string, string>>();
   const handledLink = useRef(false);
-  // Redirect guard: once this screen has navigated away for the current
-  // room/round, do not redirect again. Without it, a resumed room whose
-  // seat is gone (status flip) can bounce / -> /room -> / forever.
+  // Redirect guard: navigate away once per round so a resumed round
+  // cannot bounce / -> /play -> / forever.
   const redirectedKey = useRef<string | null>(null);
   const pathname = usePathname();
 
   useEffect(() => {
     if (handledLink.current) return;
-    // Online room landing: oddly://room?code=XXXXXX (or /room?code=... on web).
-    if (params.code && onlineAvailable) {
-      const code = parseRoomInput(`oddly://room?code=${String(params.code)}`);
-      if (code) {
-        handledLink.current = true;
-        router.replace({ pathname: '/join', params: { code } });
-        return;
-      }
-    }
-    // Own-phone invite landing: oddly://invite?... / oddly.game/invite?...
-    if (params.m && params.s && (params.pl || params.p)) {
-      const query = Object.keys(params)
-        .map((key) => `${key}=${encodeURIComponent(String(params[key] ?? ''))}`)
-        .join('&');
-      const payload = parseInviteInput(`oddly://invite?${query}`);
-      if (payload) {
-        handledLink.current = true;
-        router.replace({ pathname: '/join', params });
-        return;
-      }
-    }
     const payload = decodeChallenge(params);
     if (!payload) return;
     handledLink.current = true;
     if (startChallenge(payload)) router.replace('/play');
-  }, [params, startChallenge, joinInvite, onlineAvailable]);
+  }, [params, startChallenge]);
 
   useEffect(() => {
     // Never redirect away from a route this screen does not own. This
     // screen stays mounted under /play on web; redirecting from here to
     // /play and back from /play (no round) looped forever.
     if (pathname !== '/') return;
-    const target = room
-      ? room.status === 'playing'
-        ? '/play'
-        : room.status === 'lobby'
-          ? '/room'
-          : null
-      : round && !round.finished
-        ? '/play'
-        : null;
+    const target = round && !round.finished ? '/play' : null;
     if (!target) return;
-    // Redirect once per distinct destination (room code + status, or the
-    // round id). A repeated effect call for the same target must not loop.
-    const key = room ? `${room.code}:${room.status}` : `round:${round?.id}`;
+    // Redirect once per round id; a repeated effect call must not loop.
+    const key = `round:${round?.id}`;
     if (redirectedKey.current === key) return;
     redirectedKey.current = key;
     router.replace(target);
-  }, [pathname, round, room]);
+  }, [pathname, round]);
 
   const openLane = (lane: Lane) => {
     setActiveLane(lane);
