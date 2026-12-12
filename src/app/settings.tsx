@@ -122,6 +122,13 @@ export default function SettingsScreen() {
             <Chip label={t('store.items', { count: 7 })} tone="locked" />
             <Chip label="EN · ES" tone="locked" />
           </View>
+          <Button
+            label={t('settings.privacy')}
+            variant="secondary"
+            size="sm"
+            full
+            onPress={() => router.push('/privacy')}
+          />
         </Card>
       </View>
 
