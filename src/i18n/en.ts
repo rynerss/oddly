@@ -32,6 +32,11 @@ export const en = {
   'common.a11yClose': 'Close',
   'common.of': 'of',
 
+  'nav.play': 'Play',
+  'nav.packs': 'Packs',
+  'nav.support': 'Support',
+  'nav.settings': 'Settings',
+
   'lanes.kicker': 'Pick your night',
   'lanes.title': "Who's playing?",
   'lanes.couples.title': 'Couples',

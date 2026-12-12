@@ -10,6 +10,7 @@ import { Button } from '@/ui/Button';
 import { Card, Chip } from '@/ui/Card';
 import { Segmented, SwitchRow } from '@/ui/Controls';
 import { Icon } from '@/ui/Icon';
+import { BottomNav } from '@/ui/BottomNav';
 import { Screen, TopBar } from '@/ui/Screen';
 import { T } from '@/ui/Type';
 
@@ -20,8 +21,8 @@ export default function SettingsScreen() {
   const [confirmClear, setConfirmClear] = useState(false);
 
   return (
-    <Screen>
-      <TopBar title={t('common.settings')} onBack={() => router.back()} backLabel={t('common.a11yBack')} />
+    <Screen footer={<BottomNav />}>
+      <TopBar title={t('common.settings')} />
 
       <T variant="hero">{t('settings.title')}</T>
 

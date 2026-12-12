@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 
 import {
   getProvider,
@@ -14,6 +13,7 @@ import { Avatar } from '@/ui/Avatar';
 import { Button } from '@/ui/Button';
 import { Card, Chip } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
+import { BottomNav } from '@/ui/BottomNav';
 import { Screen, TopBar } from '@/ui/Screen';
 import { T } from '@/ui/Type';
 
@@ -34,8 +34,8 @@ export default function SupportScreen() {
   };
 
   return (
-    <Screen>
-      <TopBar title={t('support.title')} onBack={() => router.back()} backLabel={t('common.a11yBack')} />
+    <Screen footer={<BottomNav />}>
+      <TopBar title={t('support.title')} />
 
       <View style={{ gap: space.xs }}>
         <Chip label={t('support.kicker')} tone="sun" icon="sparkle" />

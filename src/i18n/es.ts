@@ -31,6 +31,11 @@ export const es: Partial<Dict> = {
   'common.a11yClose': 'Cerrar',
   'common.of': 'de',
 
+  'nav.play': 'Jugar',
+  'nav.packs': 'Packs',
+  'nav.support': 'Apoyo',
+  'nav.settings': 'Ajustes',
+
   'lanes.kicker': 'Elige tu noche',
   'lanes.title': '¿Quién juega?',
   'lanes.couples.title': 'Parejas',

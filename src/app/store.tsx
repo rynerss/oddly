@@ -9,6 +9,7 @@ import { space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Card, Chip } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
+import { BottomNav } from '@/ui/BottomNav';
 import { Screen, TopBar } from '@/ui/Screen';
 import { T } from '@/ui/Type';
 
@@ -18,8 +19,8 @@ export default function StoreScreen() {
   const [message, setMessage] = useState<string | null>(null);
 
   return (
-    <Screen>
-      <TopBar title={t('common.store')} onBack={() => router.back()} backLabel={t('common.a11yBack')} />
+    <Screen footer={<BottomNav />}>
+      <TopBar title={t('common.store')} />
 
       <View style={{ gap: space.xs }}>
         <T variant="hero">{t('store.title')}</T>

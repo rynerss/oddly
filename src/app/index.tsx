@@ -9,7 +9,7 @@ import { useGame } from '@/state/GameProvider';
 import { Avatar } from '@/ui/Avatar';
 import { Card, Chip } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
-import { IconButton } from '@/ui/IconButton';
+import { BottomNav } from '@/ui/BottomNav';
 import { Screen } from '@/ui/Screen';
 import { T } from '@/ui/Type';
 import { NIGHT, PARTY, radius, space } from '@/theme/tokens';
@@ -62,7 +62,7 @@ export default function LanePicker() {
       : t('lanes.statsNew');
 
   return (
-    <Screen scroll>
+    <Screen scroll footer={<BottomNav />}>
       <View style={styles.header}>
         <View style={styles.wordmark}>
           <View style={styles.logoDot}>
@@ -73,15 +73,6 @@ export default function LanePicker() {
           <T variant="display" style={{ fontSize: 30 }}>
             Oddly
           </T>
-        </View>
-        <View style={styles.headerActions}>
-          <IconButton name="bag" accessibilityLabel={t('common.store')} onPress={() => router.push('/store')} tone="surface" />
-          <IconButton
-            name="sliders"
-            accessibilityLabel={t('common.settings')}
-            onPress={() => router.push('/settings')}
-            tone="surface"
-          />
         </View>
       </View>
 
@@ -172,7 +163,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     transform: [{ rotate: '-6deg' }],
   },
-  headerActions: { flexDirection: 'row', gap: space.sm },
   laneInner: { flexDirection: 'row', alignItems: 'center', padding: space.lg, gap: space.md },
   metaPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, marginTop: 2 },
   avatarStack: { flexDirection: 'row', alignItems: 'center' },
