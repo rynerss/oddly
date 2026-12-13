@@ -89,6 +89,14 @@ export function scoreTeamClash(round: TeamClashRound, session: Session): Record<
   return points;
 }
 
+/**
+ * Odd One Out for Two: the pair scores a point each when they find the
+ * stranger together. A miss scores nothing.
+ */
+export function scoreOddOneOutTwo(session: Session, matched: boolean): Record<string, number> {
+  return Object.fromEntries(session.players.map((player) => [player.id, matched ? 1 : 0]));
+}
+
 /** Couples: a shared read of each other is worth a point each. */
 export function scoreWhoSaidSorry(session: Session, matched: boolean): Record<string, number> {
   return Object.fromEntries(session.players.map((player) => [player.id, matched ? 1 : 0]));

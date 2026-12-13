@@ -30,29 +30,17 @@ const GUEST_NAMES = [
   'Cleo',
 ];
 
-export function makePlayer(index: number, name?: string, ownPhone = false): Player {
+export function makePlayer(index: number, name?: string): Player {
   return {
     id: `p${index + 1}`,
     name: name?.trim() || GUEST_NAMES[index % GUEST_NAMES.length],
     avatar: index % AVATAR_COUNT,
     score: 0,
-    ownPhone,
   };
 }
 
 export function makePlayers(count: number, names: string[] = []): Player[] {
   return Array.from({ length: count }, (_, index) => makePlayer(index, names[index]));
-}
-
-/** Builds a roster from full player specs (invite games). */
-export function makePlayersFromSpecs(specs: { name: string; avatar: number; ownPhone?: boolean }[]): Player[] {
-  return specs.map((spec, index) => ({
-    id: `p${index + 1}`,
-    name: spec.name.trim() || makePlayer(index).name,
-    avatar: ((spec.avatar % AVATAR_COUNT) + AVATAR_COUNT) % AVATAR_COUNT,
-    score: 0,
-    ownPhone: Boolean(spec.ownPhone),
-  }));
 }
 
 /** Expands or trims a roster while keeping the players already entered. */
@@ -90,8 +78,6 @@ export function createSession(input: {
   roundNumber?: number;
   usedItemIds?: string[];
   createdAt?: number;
-  ownPlayerIds?: string[];
-  mySeatIndex?: number | null;
   seed?: number;
 }): Session {
   const base = defaultSettings(input.lane, input.mode, input.settings?.packId, input.settings?.heat);
@@ -109,8 +95,6 @@ export function createSession(input: {
     roundNumber: input.roundNumber ?? 0,
     usedItemIds: input.usedItemIds ?? [],
     createdAt: input.createdAt ?? Date.now(),
-    ownPlayerIds: input.ownPlayerIds ?? [],
-    mySeatIndex: input.mySeatIndex ?? null,
     seed: input.seed,
   };
 }
@@ -129,9 +113,11 @@ export interface Stats {
   roundsPlayed: number;
   /** ISO date (YYYY-MM-DD) of the last finished round. */
   lastPlayedDate: string | null;
+  /** Local count of finished rounds per mode, for the Settings recap. */
+  modeRounds: Record<string, number>;
 }
 
-export const EMPTY_STATS: Stats = { gameNights: 0, streak: 0, roundsPlayed: 0, lastPlayedDate: null };
+export const EMPTY_STATS: Stats = { gameNights: 0, streak: 0, roundsPlayed: 0, lastPlayedDate: null, modeRounds: {} };
 
 export function dateKey(timestamp: number): string {
   const date = new Date(timestamp);
@@ -167,11 +153,13 @@ export function recordRoundPlayed(
     else if (gap === 1) streak = streak + 1;
     else streak = 1;
   }
+  const modeRounds = { ...stats.modeRounds, [session.mode]: (stats.modeRounds[session.mode] ?? 0) + 1 };
   return {
     gameNights: stats.gameNights + (isFirstRoundOfSession ? 1 : 0),
     streak,
     roundsPlayed: stats.roundsPlayed + 1,
     lastPlayedDate: today,
+    modeRounds,
   };
 }
 

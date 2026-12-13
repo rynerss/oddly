@@ -65,7 +65,7 @@ export default function SetupScreen() {
 
   const addGuest = () => {
     if (players.length >= seatMax) return;
-    setPlayers((current) => [...current, { ...makePlayer(current.length), ownPhone: false }]);
+    setPlayers((current) => [...current, makePlayer(current.length)]);
   };
 
   const removePlayer = (id: string) => {

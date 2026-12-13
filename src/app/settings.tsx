@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
-import { LOCALES, type Locale } from '@/i18n';
+import { LOCALES, type Locale, type TKey } from '@/i18n';
+import { MODES } from '@/game/modes';
 import { useGame } from '@/state/GameProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
@@ -19,6 +20,9 @@ export default function SettingsScreen() {
   const { palette } = useTheme();
   const [note, setNote] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const modeRows = MODES.map((mode) => ({ id: mode.id, count: stats.modeRounds?.[mode.id] ?? 0 }))
+    .filter((row) => row.count > 0)
+    .sort((a, b) => b.count - a.count);
 
   return (
     <Screen footer={<BottomNav />}>
@@ -62,6 +66,37 @@ export default function SettingsScreen() {
             options={LOCALES.map((locale) => ({ value: locale.id, label: t(locale.labelKey) }))}
             onChange={(value) => setPref({ locale: value })}
           />
+        </Card>
+      </View>
+
+      <View style={{ gap: space.sm }}>
+        <T variant="label" tone="soft">
+          {t('settings.statsTitle')}
+        </T>
+        <Card style={{ gap: space.sm }}>
+          <View style={styles.row}>
+            <T variant="bodyBold" style={{ flex: 1 }}>
+              {t('settings.statsBody')}
+            </T>
+            <Chip label={t('common.round', { count: stats.roundsPlayed })} tone="locked" />
+          </View>
+          {modeRows.length ? (
+            modeRows.map((row) => (
+              <View key={row.id} style={styles.row}>
+                <T variant="small" style={{ flex: 1 }}>
+                  {t(`mode.${row.id}.title` as TKey)}
+                </T>
+                <Chip label={`${row.count}`} tone="locked" />
+              </View>
+            ))
+          ) : (
+            <T variant="caption" tone="faint">
+              {t('settings.statsEmpty')}
+            </T>
+          )}
+          <T variant="caption" tone="faint">
+            {t('settings.statsNote')}
+          </T>
         </Card>
       </View>
 
@@ -119,7 +154,7 @@ export default function SettingsScreen() {
           </T>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
             <Chip label="v0.1.0" tone="locked" />
-            <Chip label={t('store.items', { count: 7 })} tone="locked" />
+            <Chip label={t('store.packCount')} tone="locked" />
             <Chip label="EN · ES" tone="locked" />
           </View>
           <Button

@@ -10,9 +10,13 @@ import couplesDeeper from './packs/couples-deeper.json';
 import dareDiceClassic from './packs/dare-dice-classic.json';
 import hotSeatStarter from './packs/hot-seat-starter.json';
 import naijaScreen from './packs/naija-screen.json';
+import movieNight from './packs/movie-night.json';
 import sameQuestionNaija from './packs/same-question-naija.json';
 import knowMeNaija from './packs/know-me-naija.json';
 import teamClashStarter from './packs/team-clash-starter.json';
+import naijaLife from './packs/naija-life.json';
+import fiestaPalabras from './packs/fiesta-palabras.json';
+import twoOfUs from './packs/two-of-us.json';
 
 /**
  * Every shipped pack, in store-display order. Adding a pack is one JSON file
@@ -28,9 +32,13 @@ export const PACKS: ContentPack[] = [
   dareDiceClassic,
   hotSeatStarter,
   naijaScreen,
+  movieNight,
+  naijaLife,
+  fiestaPalabras,
   sameQuestionNaija,
   knowMeNaija,
   teamClashStarter,
+  twoOfUs,
 ] as unknown as ContentPack[];
 
 const PACKS_BY_ID = new Map(PACKS.map((pack) => [pack.id, pack]));
@@ -40,7 +48,10 @@ export function getPack(id: string): ContentPack | undefined {
 }
 
 export function packsForMode(mode: ModeId, lane?: Lane): ContentPack[] {
-  return PACKS.filter((pack) => pack.mode === mode && (!lane || pack.lanes.includes(lane)));
+  // Odd One Out for Two uses a pack whose four-word deal also fits the
+  // friends and gatherings Odd One Out packs, so both are offered.
+  const modes: ModeId[] = mode === 'odd-one-out-two' ? ['odd-one-out-two', 'odd-one-out'] : [mode];
+  return PACKS.filter((pack) => modes.includes(pack.mode) && (!lane || pack.lanes.includes(lane)));
 }
 
 /** A pack is playable when it still has at least one item after filtering. */

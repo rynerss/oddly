@@ -8,8 +8,6 @@ export interface Player {
   /** Index into src/ui/avatar.ts AVATARS. */
   avatar: number;
   score: number;
-  /** Own-phone multiplayer: this seat joins on their own device. */
-  ownPhone?: boolean;
 }
 
 export interface GameSettings {
@@ -39,14 +37,7 @@ export interface Session {
   /** Item ids already used this game night, so packs do not repeat. */
   usedItemIds: string[];
   createdAt: number;
-  /**
-   * Own-phone multiplayer: ids of seats playing on their own device
-   * (joined by QR/link). Empty/absent = classic pass-the-phone.
-   */
-  ownPlayerIds?: string[];
-  /** Seat index this device is playing as (invite games only). */
-  mySeatIndex?: number | null;
-  /** Deterministic deal seed for invite/challenge games, so every phone deals the same round. */
+  /** Deterministic deal seed for challenge games, so every phone deals the same round. */
   seed?: number;
 }
 
@@ -83,6 +74,20 @@ export interface OddOneOutRound extends RoundBase {
   crewWon: boolean;
   /** Word + three decoys, so the impostor can guess with one tap. */
   guessOptions: string[];
+}
+
+export type OddOneOutTwoStage = 'pick' | 'result';
+
+export interface OddOneOutTwoRound extends RoundBase {
+  mode: 'odd-one-out-two';
+  stage: OddOneOutTwoStage;
+  /** Four words: three share a category, one does not. */
+  words: string[];
+  /** Index of the stranger in `words`. */
+  oddIndex: number;
+  pickedIndex: number | null;
+  matched: boolean;
+  category: string;
 }
 
 export type SameQuestionStage = 'handoff' | 'secret' | 'discuss' | 'vote' | 'result';
@@ -189,6 +194,7 @@ export interface DareDiceRound extends RoundBase {
 
 export type Round =
   | OddOneOutRound
+  | OddOneOutTwoRound
   | SameQuestionRound
   | HotSeatRound
   | TeamClashRound
@@ -206,12 +212,11 @@ export type RoundAction =
   | { type: 'guess'; word: string }
   | { type: 'pick'; playerId: string }
   | { type: 'pick-option'; index: number }
+  | { type: 'pick-word'; index: number }
   | { type: 'set-clue'; playerId: string; clue: string }
   | { type: 'next' }
   | { type: 'escalate' }
   | { type: 'end' }
   | { type: 'roll' }
   | { type: 'complete-dare' }
-  | { type: 'skip-dare' }
-  /** Own-phone local advance past another seat's secret stage (no sync). */
-  | { type: 'skip-secret'; toIndex?: number };
+  | { type: 'skip-dare' };

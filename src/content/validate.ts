@@ -2,7 +2,7 @@ import type { ContentPack, Heat, PackItem } from './types';
 
 const HEATS: Heat[] = ['sweet', 'spicy', 'deep'];
 const MODES_FOR_KIND: Record<ContentPack['kind'], string[]> = {
-  words: ['odd-one-out', 'team-clash'],
+  words: ['odd-one-out', 'odd-one-out-two', 'team-clash'],
   'question-pairs': ['same-question'],
   prompts: ['who-said-sorry-first'],
   'know-me': ['know-me'],

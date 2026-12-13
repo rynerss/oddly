@@ -1,12 +1,10 @@
 # Oddly prototype — what was cut or simplified, and why
 
-Scope of this build: a clickable, fully playable prototype of the complete flow for **Odd One Out, Same Question, Hot Seat, Team Clash, Who Said Sorry First?, Know Me, Deeper and Dare Dice**, plus store/support/settings/share/challenge screens. Everything below was deliberately cut or simplified for the prototype; nothing here is a silent omission — the product UI says "Coming soon" where it matters.
+Scope of this build: a clickable, fully playable prototype of the complete flow for **Odd One Out, Odd One Out for Two, Same Question, Hot Seat, Team Clash, Who Said Sorry First?, Know Me, Deeper and Dare Dice**, plus store/support/settings/share/challenge screens. Everything below was deliberately cut or simplified for the prototype; nothing here is a silent omission.
 
 ## Modes not playable in this build
 
-| Mode | State | Why |
-|---|---|---|
-| **Odd One Out for Two** | Shown in Couples as "Coming soon"; not playable | The group engine already deals a same-category `decoyWord` for the impostor guess, but the couples variant (both get the word, app inserts a decoy clue, partners hunt it together) is a different round shape. Cut to protect the three required prototype flows. |
+None. All nine modes start a round. **Odd One Out for Two** deals four words: three from one category and one stranger. The pair agree on the stranger and tap it together, and both score a point when they get it right.
 
 ## Flow simplifications
 
@@ -20,8 +18,8 @@ Scope of this build: a clickable, fully playable prototype of the complete flow 
 
 ## Content & localization simplifications
 
-- **12 packs ship, brief asked for ≥3 samples.** All 12 have ≥30 items and validate in tests. Themes covered: food, travel, relationships, everyday/icebreakers, Nigerian food/music/movies, and a Team Clash word pack. Work packs are not written yet — they're one JSON file each (see `docs/CONTENT-PACKS.md`).
-- **UI is fully EN + ES; pack content is EN only.** Pack localization is by sibling pack (`language`/`region` tags), so nothing structural is missing, but no Spanish packs are bundled yet.
+- **16 packs ship, brief asked for ≥3 samples.** All 16 have ≥30 items and validate in tests. Themes covered: food, travel, relationships, everyday/icebreakers, movies, Nigerian food/music/everyday life, couples, and a Team Clash word pack. Work packs are still one JSON file each (see `docs/CONTENT-PACKS.md`).
+- **UI is fully EN + ES; packs are mostly EN.** One Spanish word pack (`fiesta-palabras`) ships so Spanish players have bundled content. More packs are siblings with a `language`/`region` tag.
 - **No remote/cloud pack sync.** Packs are bundled JSON. The brief marks cloud sync optional; the loader boundary in `src/content/index.ts` is where downloadable packs would slot in.
 
 ## Monetization simplifications
@@ -32,8 +30,8 @@ Scope of this build: a clickable, fully playable prototype of the complete flow 
 
 ## Sharing simplifications
 
-- **Share card is rendered on-screen, not exported as an image file.** The card (`src/ui/ShareCard.tsx`, 4:5 with a 9:16 centre-safe band, tap-to-reveal answer) is built to be captured/exported; actual PNG export via view-shot and the OS share sheet for images are production work. Text/link sharing (copy challenge link, share sheet) works today via `src/platform/share.ts`.
-- **Challenge links are seeded, not hosted.** The full payload (`mode/pack/seed/players`) travels in the URL and the screenshot code round-trips to the same seed; `oddly.game/c/<code>` is the intended hosted short link but no server is deployed in this prototype. Decoding is strict — bad mode/pack/seed links fall back to a friendly error screen.
+- **Share card image export uses the device share sheet.** `src/platform/shareImage.ts` captures the card with `react-native-view-shot` and hands the PNG to `expo-sharing`. When the platform cannot share a file, the web build downloads the image instead. Text/link sharing still works via `src/platform/share.ts`.
+- **Challenge links point at the live web build.** The full payload (`mode/pack/seed/players`) travels in the URL and round-trips to the same seed; `shareLink()` uses `EXPO_PUBLIC_SITE_URL` (default `https://oddly-livid.vercel.app`) and opens `/challenge`. Decoding is strict — bad mode/pack/seed links fall back to a friendly error screen.
 
 ## Visual/sound simplifications
 
@@ -45,4 +43,5 @@ Scope of this build: a clickable, fully playable prototype of the complete flow 
 ## Technical simplifications
 
 - **Web build was the verification target** (Expo web via Metro, driven in a browser). Native iOS/Android behaviour (real haptics, audio session, deep-link `oddly://` handling) shares the same code but should get one device pass before store submission; nothing platform-specific is stubbed differently on web.
-- **State is in-memory session + AsyncStorage prefs/stats.** No accounts, no backend — per brief. Session itself isn't persisted (a killed app loses the current night, scores included); worth adding if playtesting shows otherwise.
+- **State is in-memory session + AsyncStorage prefs/stats.** No accounts, no backend — per brief. Session itself isn't persisted (a killed app loses the current night, scores included); worth adding if playtesting shows otherwise. Stats count finished rounds per mode on the phone and show them in Settings — nothing is uploaded.
+- **The removed online layer is deleted, not stubbed.** `server/`, `protocol.ts`, `online.ts`, the invite helpers, `expo-camera`, the QR library and `ws` are gone, so there is no unused camera permission, dead socket code or second link format to maintain.

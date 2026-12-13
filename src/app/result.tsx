@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 
@@ -10,6 +10,7 @@ import type { Round, Session, TeamId } from '@/game/types';
 import { useGame } from '@/state/GameProvider';
 import type { TKey } from '@/i18n';
 import { copyText, shareText } from '@/platform/share';
+import { shareViewImage } from '@/platform/shareImage';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/Avatar';
@@ -29,6 +30,8 @@ export default function ResultScreen() {
   const [rematchOpen, setRematchOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [shareError, setShareError] = useState(false);
+  const [imageNote, setImageNote] = useState<string | null>(null);
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
   const seed = useMemo(() => randomSeed(), [round?.id]);
 
   if (!session || !round) return <Redirect href="/" />;
@@ -49,6 +52,7 @@ export default function ResultScreen() {
       const actor = session.players.find((player) => player.id === round.actorId);
       return t('result.knowMeAnswer', { name: actor?.name ?? '' });
     }
+    if (round.mode === 'odd-one-out-two') return t('oo2.stranger');
     if (round.mode === 'deeper') return t('setup.heat');
     return t('result.total');
   })();
@@ -60,6 +64,7 @@ export default function ResultScreen() {
     if (round.mode === 'know-me') {
       return round.answerIndex !== null ? round.options[round.answerIndex] : '—';
     }
+    if (round.mode === 'odd-one-out-two') return round.words[round.oddIndex];
     if (round.mode === 'deeper') {
       return t(
         round.heat === 'sweet' ? 'setup.heatSweet' : round.heat === 'spicy' ? 'setup.heatSpicy' : 'setup.heatDeep',
@@ -89,6 +94,11 @@ export default function ResultScreen() {
     const result = await shareText(t('share.challenge'), shareLink(challenge));
     setCopied(result === 'copied');
     setShareError(result === 'failed');
+  };
+
+  const onShareImage = async () => {
+    const result = await shareViewImage(cardRef, t('share.roundCard'));
+    setImageNote(result === 'failed' ? t('share.imageFailed') : result === 'saved' ? t('share.imageSaved') : null);
   };
 
   return (
@@ -133,16 +143,18 @@ export default function ResultScreen() {
             </T>
             <Chip label={t('share.code', { code: displayCode(seed) })} tone="locked" />
           </View>
-          <ShareCard
-            variant="group"
-            kicker={t(`mode.${round.mode}.title` as TKey)}
-            headline={round.mode === 'odd-one-out' ? t('share.headlineOdd') : t('share.headlineSame')}
-            clues={groupClues?.filter((clue) => clue.text?.trim())}
-            answerLabel={groupAnswerLabel}
-            answer={groupAnswer}
-            code={displayCode(seed)}
-            players={session.players}
-          />
+          <View ref={cardRef} collapsable={false}>
+            <ShareCard
+              variant="group"
+              kicker={t(`mode.${round.mode}.title` as TKey)}
+              headline={round.mode === 'odd-one-out' ? t('share.headlineOdd') : t('share.headlineSame')}
+              clues={groupClues?.filter((clue) => clue.text?.trim())}
+              answerLabel={groupAnswerLabel}
+              answer={groupAnswer}
+              code={displayCode(seed)}
+              players={session.players}
+            />
+          </View>
           <View style={styles.shareRow}>
             <Button label={copied ? t('share.copied') : t('share.copy')} onPress={onCopy} style={{ flex: 1 }} icon={<Icon name="copy" size={16} color={palette.primaryInk} />} />
             <Button
@@ -153,8 +165,15 @@ export default function ResultScreen() {
               icon={<Icon name="share" size={16} color={palette.ink} />}
             />
           </View>
+          <Button
+            label={t('share.image')}
+            variant="secondary"
+            full
+            onPress={onShareImage}
+            icon={<Icon name="share" size={16} color={palette.ink} />}
+          />
           <T variant="caption" tone="faint" center>
-            {shareError ? t('challenge.bad') : t('share.hint')}
+            {imageNote ?? (shareError ? t('challenge.bad') : t('share.hint'))}
           </T>
         </View>
       ) : (
@@ -165,17 +184,26 @@ export default function ResultScreen() {
             </T>
             <Chip label={t('share.roundCard')} tone="locked" />
           </View>
-          <ShareCard
-            variant="couple"
-            kicker={t(`mode.${round.mode}.title` as TKey)}
-            headline={nightHeadline(round, t)}
-            answerLabel={coupleAnswerLabel}
-            answer={coupleAnswer}
-            code={`#${stats.gameNights}`}
-            players={session.players}
+          <View ref={cardRef} collapsable={false}>
+            <ShareCard
+              variant="couple"
+              kicker={t(`mode.${round.mode}.title` as TKey)}
+              headline={nightHeadline(round, t)}
+              answerLabel={coupleAnswerLabel}
+              answer={coupleAnswer}
+              code={`#${stats.gameNights}`}
+              players={session.players}
+            />
+          </View>
+          <Button
+            label={t('share.image')}
+            variant="secondary"
+            full
+            onPress={onShareImage}
+            icon={<Icon name="share" size={16} color={palette.ink} />}
           />
           <T variant="caption" tone="faint" center>
-            {t('share.reelHint')}
+            {imageNote ?? t('share.reelHint')}
           </T>
         </View>
       )}
@@ -226,6 +254,7 @@ export default function ResultScreen() {
 }
 
 function nightHeadline(round: Round, t: (key: TKey, vars?: Record<string, string | number>) => string): string {
+  if (round.mode === 'odd-one-out-two') return round.matched ? t('oo2.found') : t('oo2.missed');
   if (round.mode === 'deeper') return t('result.cards', { count: round.cardIndex + 1 });
   if (round.mode === 'hot-seat') return t('result.hotSeatScore', { count: round.matchedIds.length });
   if (round.mode === 'team-clash') return t('teamclash.scoreSummary', { count: round.caughtIds.length });
@@ -540,6 +569,55 @@ function ResultBody({ round, session }: { round: Round; session: Session }) {
             {t('result.points')}
           </T>
           <ScoreRows players={session.players} points={round.points} />
+        </Card>
+      </View>
+    );
+  }
+
+  if (round.mode === 'odd-one-out-two') {
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={styles.hero}>
+          <T variant="label" tone={round.matched ? 'good' : 'primary'}>
+            {round.matched ? t('oo2.found') : t('oo2.missed')}
+          </T>
+          <T variant="display">{t('oo2.strangerWas', { word: round.words[round.oddIndex] })}</T>
+          <T variant="small" tone="soft">
+            {round.matched ? t('oo2.togetherBody') : t('oo2.missBody')}
+          </T>
+        </View>
+
+        <Card style={{ gap: space.sm }}>
+          <T variant="label" tone="soft">
+            {t('oo2.fourWords')}
+          </T>
+          {round.words.map((word, index) => {
+            const stranger = index === round.oddIndex;
+            const picked = index === round.pickedIndex;
+            return (
+              <View key={`${word}-${index}`} style={styles.pickLine}>
+                <T variant="bodyBold" style={{ flex: 1 }}>
+                  {word}
+                </T>
+                {stranger ? <Chip label={t('oo2.stranger')} tone="accent" /> : null}
+                {picked ? <Chip label={t('oo2.youPicked')} tone="locked" /> : null}
+              </View>
+            );
+          })}
+        </Card>
+
+        <Card style={{ gap: space.xs }}>
+          <T variant="label" tone="soft">
+            {t('result.points')}
+          </T>
+          <ScoreRows players={session.players} points={round.points} />
+        </Card>
+
+        <Card style={{ gap: space.xs }} tint="sunken">
+          <T variant="label" tone="soft">
+            {t('result.total')}
+          </T>
+          <ScoreRows players={session.players} />
         </Card>
       </View>
     );

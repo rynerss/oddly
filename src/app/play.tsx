@@ -13,6 +13,7 @@ import { Screen } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
 import { T } from '@/ui/Type';
 import { OddOneOutRoundView } from '@/screens/OddOneOut';
+import { OddOneOutTwoRoundView } from '@/screens/OddOneOutTwo';
 import { SameQuestionRoundView } from '@/screens/SameQuestion';
 import { HotSeatRoundView } from '@/screens/HotSeat';
 import { TeamClashRoundView } from '@/screens/TeamClash';
@@ -63,6 +64,8 @@ export default function PlayScreen() {
     switch (round.mode) {
       case 'odd-one-out':
         return <OddOneOutRoundView session={session} round={round} dispatch={dispatch} />;
+      case 'odd-one-out-two':
+        return <OddOneOutTwoRoundView session={session} round={round} dispatch={dispatch} />;
       case 'same-question':
         return <SameQuestionRoundView session={session} round={round} dispatch={dispatch} />;
       case 'hot-seat':

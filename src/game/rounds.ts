@@ -3,12 +3,21 @@ import type { CardItem, ContentPack, DareItem, Heat, KnowMeItem, PackItem, Promp
 
 import { clampImpostors } from './session';
 import { pick, pickMany, shuffle, type Rng } from './random';
-import { scoreHotSeat, scoreKnowMe, scoreOddOneOut, scoreSameQuestion, scoreTeamClash, scoreWhoSaidSorry } from './scoring';
+import {
+  scoreHotSeat,
+  scoreKnowMe,
+  scoreOddOneOut,
+  scoreOddOneOutTwo,
+  scoreSameQuestion,
+  scoreTeamClash,
+  scoreWhoSaidSorry,
+} from './scoring';
 import type {
   DeeperRound,
   HotSeatRound,
   KnowMeRound,
   OddOneOutRound,
+  OddOneOutTwoRound,
   Player,
   Round,
   RoundAction,
@@ -98,6 +107,41 @@ export function createRound(session: Session, rng: Rng): Round {
         crewWon: false,
         guessOptions: shuffle([word.text, ...distractors], rng),
         sourceIds: [word.id],
+      };
+      return round;
+    }
+    case 'odd-one-out-two': {
+      if (pack.kind !== 'words') throw new MissingContentError(pack.id);
+      const pool = usableItems(pack, session).filter(
+        (item): item is WordItem => 'category' in item,
+      );
+      const byCategory = new Map<string, WordItem[]>();
+      for (const item of pool) {
+        const group = byCategory.get(item.category) ?? [];
+        group.push(item);
+        byCategory.set(item.category, group);
+      }
+      const triples = shuffle(
+        Array.from(byCategory.values()).filter((group) => group.length >= 3),
+        rng,
+      );
+      if (!triples.length) throw new MissingContentError(pack.id);
+      const triple = triples[0].slice(0, 3);
+      // The stranger comes from a different category, so three words agree.
+      const strangers = pool.filter((item) => item.category !== triple[0].category);
+      if (!strangers.length) throw new MissingContentError(pack.id);
+      const stranger = pick(strangers, rng);
+      const words = shuffle([...triple.map((item) => item.text), stranger.text], rng);
+      const round: OddOneOutTwoRound = {
+        ...base,
+        mode: 'odd-one-out-two',
+        stage: 'pick',
+        words,
+        oddIndex: words.indexOf(stranger.text),
+        pickedIndex: null,
+        matched: false,
+        category: triple[0].category,
+        sourceIds: [...triple.map((item) => item.id), stranger.id],
       };
       return round;
     }
@@ -285,6 +329,8 @@ export function applyRoundAction(round: Round, action: RoundAction, session: Ses
   switch (round.mode) {
     case 'odd-one-out':
       return applyOddOneOut(round, action, session);
+    case 'odd-one-out-two':
+      return applyOddOneOutTwo(round, action, session);
     case 'same-question':
       return applySameQuestion(round, action, session);
     case 'hot-seat':
@@ -320,35 +366,9 @@ function advanceSecret<T extends 'clues' | 'discuss'>(
   };
 }
 
-/**
- * Own-phone local advance: move the secret cursor forward without showing
- * anything, so a joiner phone can reach its own seat's secret. The real
- * reveal still happens on that player's own device.
- */
-function skipSecretTo<T extends 'clues' | 'discuss'>(
-  round: { revealIndex: number; secretVisible: boolean },
-  targetIndex: number | undefined,
-  playerCount: number,
-  doneStage: T,
-): { revealIndex: number; secretVisible: boolean; stage: 'secret' | T } {
-  // undefined target = "advance one seat" (classic quickDeal behaviour).
-  const target = targetIndex ?? round.revealIndex + 1;
-  if (target >= playerCount) {
-    return { revealIndex: round.revealIndex, secretVisible: false, stage: doneStage };
-  }
-  if (target > round.revealIndex) {
-    return { revealIndex: target, secretVisible: false, stage: 'secret' };
-  }
-  // Already at/past the target seat: stay put showing a secret stage.
-  return { revealIndex: round.revealIndex, secretVisible: false, stage: 'secret' };
-}
-
 function applyOddOneOut(round: OddOneOutRound, action: RoundAction, session: Session): OddOneOutRound {
   if (round.stage === 'result') return round;
 
-  if (action.type === 'skip-secret' && (round.stage === 'secret' || round.stage === 'handoff')) {
-    return { ...round, ...skipSecretTo(round, action.toIndex, session.players.length, 'clues') };
-  }
   if (action.type === 'set-clue') {
     return { ...round, clues: { ...round.clues, [action.playerId]: action.clue.slice(0, 24) } };
   }
@@ -398,11 +418,28 @@ function applyOddOneOut(round: OddOneOutRound, action: RoundAction, session: Ses
   return round;
 }
 
+/**
+ * Odd One Out for Two: both partners see four words. Three belong to one
+ * category and one is the stranger. Pick it together, one tap, no handoff.
+ */
+function applyOddOneOutTwo(
+  round: OddOneOutTwoRound,
+  action: RoundAction,
+  session: Session,
+): OddOneOutTwoRound {
+  if (round.stage === 'result' || action.type !== 'pick-word') return round;
+  const matched = action.index === round.oddIndex;
+  const finishedRound: OddOneOutTwoRound = { ...round, pickedIndex: action.index, matched };
+  return {
+    ...finishedRound,
+    stage: 'result',
+    finished: true,
+    points: scoreOddOneOutTwo(session, matched),
+  };
+}
+
 function applySameQuestion(round: SameQuestionRound, action: RoundAction, session: Session): SameQuestionRound {
   if (round.stage === 'result') return round;
-  if (action.type === 'skip-secret' && (round.stage === 'secret' || round.stage === 'handoff')) {
-    return { ...round, ...skipSecretTo(round, action.toIndex, session.players.length, 'discuss') };
-  }
   if (action.type === 'reveal' && round.stage === 'secret') {
     return { ...round, secretVisible: true };
   }
@@ -477,9 +514,6 @@ function applyHotSeat(round: HotSeatRound, action: RoundAction, session: Session
  */
 function applyTeamClash(round: TeamClashRound, action: RoundAction, session: Session): TeamClashRound {
   if (round.stage === 'result') return round;
-  if (action.type === 'skip-secret' && (round.stage === 'secret' || round.stage === 'handoff')) {
-    return { ...round, ...skipSecretTo(round, action.toIndex, session.players.length, 'clues') };
-  }
   if (action.type === 'reveal' && round.stage === 'secret') {
     return { ...round, secretVisible: true };
   }

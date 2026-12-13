@@ -89,7 +89,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         if (raw && !cancelled) {
           const parsed = JSON.parse(raw) as Partial<Persisted>;
           setPrefs({ ...DEFAULT_PREFS, ...parsed.prefs });
-          setStats({ ...EMPTY_STATS, ...parsed.stats });
+          setStats({
+            ...EMPTY_STATS,
+            ...parsed.stats,
+            modeRounds: { ...(parsed.stats?.modeRounds ?? {}) },
+          });
         }
       } catch {
         // Corrupt or unavailable storage falls back to defaults.

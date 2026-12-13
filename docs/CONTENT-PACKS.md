@@ -32,7 +32,7 @@ Every pack is one JSON object:
 
 | `kind` | `mode` | Item fields |
 |---|---|---|
-| `words` | `odd-one-out` | `id`, `text`, `category`, optional `familyFriendly` |
+| `words` | `odd-one-out`, `odd-one-out-two`, `team-clash` | `id`, `text`, `category`, optional `familyFriendly` |
 | `question-pairs` | `same-question` | `id`, `same`, `odd`, `category`, optional `familyFriendly` |
 | `prompts` | `who-said-sorry-first` | `id`, `text`, optional `category`, `heat`, `familyFriendly` |
 | `know-me` | `know-me` | `id`, `text`, `options` (exactly 3), optional `category`, `heat` |
@@ -58,19 +58,28 @@ Item `id`s must be unique within the pack. Ids are tracked in `session.usedItemI
 
 A pack is playable when at least one item survives the filter (`isPackPlayable`); the setup screen only offers playable packs.
 
-## Shipped packs (7, all original content)
+## Shipped packs (16, all original content)
 
-| Pack | Kind | Mode | Items | Lane(s) | Tier |
-|---|---|---|---|---|---|
-| `food-kitchen-table` "Kitchen Table" | words | odd-one-out | 36 (12 categories × 3) | friends, gatherings | Free |
-| `travel-tales` "Travel Tales" | words | odd-one-out | 34 | friends, gatherings | Plus / $1.99 |
-| `same-question-starter` "Almost the Same" | question-pairs | same-question | 30 | friends, gatherings | Free |
-| `who-said-sorry-first` "Who Said Sorry First?" | prompts | who-said-sorry-first | 40 (32 sweet, 8 spicy) | couples | Free |
-| `couples-know-me` "Know Me" | know-me | know-me | 30 | couples | Free |
-| `couples-deeper` "Deeper" | cards | deeper | 36 (12 sweet / 12 spicy / 12 deep) | couples | Plus / $1.99 |
-| `dare-dice-classic` "Dare Dice: Classic" | dares | dare-dice | 30 (10 per intensity) | couples | Plus / $1.99 |
+| Pack | Kind | Mode | Items | Language | Lane(s) | Tier |
+|---|---|---|---|---|---|---|
+| `food-kitchen-table` "Kitchen Table" | words | odd-one-out | 36 | en | friends, gatherings | Free |
+| `travel-tales` "Travel Tales" | words | odd-one-out | 34 | en | friends, gatherings | Plus / $1.99 |
+| `movie-night` "Movie Night" | words | odd-one-out | 36 | en | friends, gatherings | Free |
+| `naija-screen` "Naija Night" | words | odd-one-out | 44 | en | friends, gatherings | Free |
+| `naija-life` "Naija Everyday" | words | odd-one-out | 33 | en | friends, gatherings | Free |
+| `fiesta-palabras` "Fiesta de Palabras" | words | odd-one-out | 33 | es | friends, gatherings | Free |
+| `same-question-starter` "Almost the Same" | question-pairs | same-question | 30 | en | friends, gatherings | Free |
+| `same-question-naija` "Naija Questions" | question-pairs | same-question | 32 | en | friends, gatherings | Free |
+| `hot-seat-starter` "Hot Seat Starter" | hot-seat | hot-seat | 32 | en | friends, gatherings | Free |
+| `team-clash-starter` "Naija Showdown" | words | team-clash | 32 | en | gatherings | Free |
+| `who-said-sorry-first` "Who Said Sorry First?" | prompts | who-said-sorry-first | 40 | en | couples | Free |
+| `couples-know-me` "Know Me" | know-me | know-me | 30 | en | couples | Free |
+| `know-me-naija` "Know Me: Naija" | know-me | know-me | 32 | en | couples | Free |
+| `two-of-us` "Two of Us" | words | odd-one-out-two | 30 | en | couples | Free |
+| `couples-deeper` "Deeper" | cards | deeper | 36 (12 sweet / 12 spicy / 12 deep) | en | couples | Plus / $1.99 |
+| `dare-dice-classic` "Dare Dice: Classic" | dares | dare-dice | 30 (10 per intensity) | en | couples | Plus / $1.99 |
 
-Regional examples to add later are the same envelope with `language: "es-MX"`, `region: "MX"`, local themes — no engine change. Remote/cloud pack delivery (optional sync) is intentionally not built in this prototype; packs are bundled, and the loader boundary (`src/content/index.ts`) is where a remote fetch would slot in.
+More regional packs are the same envelope with a `language`/`region` tag and local themes — no engine change. Remote/cloud pack delivery (optional sync) is intentionally not built in this prototype; packs are bundled, and the loader boundary (`src/content/index.ts`) is where a remote fetch would slot in.
 
 ## Checklist for a new pack
 

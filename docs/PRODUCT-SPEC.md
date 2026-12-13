@@ -17,6 +17,9 @@ Working title **Oddly** (placeholder, rename freely). One phone, no accounts, no
 **Odd One Out (`odd-one-out`, Friends + Gatherings, free)**
 Everyone privately sees the same secret word except 1–3 impostors (clamped to leave ≥2 crew). Options: discussion timer (Off / 1:00 / 1:30 / 2:00), Blind Impostor (impostor sees only the category), quick-deal (skip handoff screens, for big groups). One clue word each aloud → discuss → group taps accusation(s) → impostor gets one multiple-choice guess at the word (4 options incl. the real word + same-category decoys). Scoring: crew +1 each if every impostor caught; surviving impostors +2 each; correct guess +2 bonus (even if caught).
 
+**Odd One Out for Two (`odd-one-out-two`, Couples, free)**
+Four words: three come from one category, one from another. Both partners see the same four words, agree out loud, then tap the stranger together. Both partners score +1 when they find it; a miss scores nothing. No handoff — one screen, one tap.
+
 **Same Question, Different Question (`same-question`, Friends + Gatherings, free)**
 Everyone sees the same question except one player, who sees a slightly different one. All answer aloud; group taps the answer that felt off. Scoring mirrors Odd One Out (crew +1 / odd player +2).
 
@@ -38,11 +41,9 @@ One player answers a multiple-choice question privately; every other player pred
 **Team Clash (`team-clash`, Gatherings, free)**
 The app splits the seats into Team One and Team Two (alternating) and hides one impostor in each team. Both teams get the same word; impostors see only the category. Teams say one clue each out loud, then each team accuses one player from the other team. A team that lands the other team's impostor scores +1 each; an impostor nobody accuses escapes with +2. Both sides can score in one round.
 
-### Designed, shown as locked, not playable this build
+### Designed, not playable this build
 
-- **Odd One Out for Two** (Couples): app plays impostor, drops a decoy clue, partners find the fake. Marked "Coming soon". (The engine already deals a same-category `decoyWord` for the group guess; the couples two-player variant is not wired as a playable screen.)
-
-It is included as a full rules card and i18n copy so the mode picker reads like the shipped product, but it is inert by design (`available: false` in `src/game/modes.ts`).
+None. Every mode in the picker starts a round (`available: true` for all nine in `src/game/modes.ts`).
 
 ## Core loop & flows
 
@@ -72,7 +73,8 @@ It is included as a full rules card and i18n copy so the mode picker reads like 
 ## Growth & sharing
 
 - **Share card** (`src/ui/ShareCard.tsx`): 4:5 card for chat thumbnails, critical content in a centre-safe band for 9:16 Reels export. Group variant: "Same word. One impostor." headline, player avatars, logged clues, and a **hidden answer** ("▇▇▇▇") the viewer taps to reveal. Couple variant shows the headline/answer directly.
-- **Challenge link** (`src/game/link.ts`): `oddly://challenge?v=1&m=…&p=…&s=<seed>&n=<players>` plus hosted `https://oddly.game/c/<code>?…`. Opening it deals the identical round (same seed → same word/impostor for Odd One Out; verified in tests) with prefilled, renamable players. Short 5-char display code (`NXKFH`) shown on the card.
+- **Challenge link** (`src/game/link.ts`): `oddly://challenge?v=1&m=…&p=…&s=<seed>&n=<players>` plus a web link on the live build (`EXPO_PUBLIC_SITE_URL`, default `https://oddly-livid.vercel.app/challenge?…`). Opening it deals the identical round (same seed → same word/impostor for Odd One Out; verified in tests) with prefilled, renamable players. Short 5-char display code (`NXKFH`) shown on the card.
+- **Share card image** (`src/platform/shareImage.ts`): captures the on-screen card as a PNG and opens the system share sheet; on web, where file sharing is limited, the image downloads instead.
 - **Streaks / game-night counter:** local only (`recordRoundPlayed` in `src/game/session.ts`): game nights count sessions, streak = consecutive days, shown on home, result and settings. No social network, no accounts.
 - Reveal animations and sounds are screen-record friendly (chunky buttons, big type, haptics + a reveal sting).
 

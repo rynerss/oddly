@@ -30,13 +30,6 @@
       "expo-router",
       "expo-font",
       [
-        "expo-camera",
-        {
-          "cameraPermission": "Oddly uses the camera only to scan a host invite QR code. No photos are taken or stored.",
-          "barcodeScannerEnabled": true
-        }
-      ],
-      [
         "expo-audio",
         {
           "microphonePermission": false,

@@ -78,7 +78,7 @@ export function TopBar(props: {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, overflow: 'hidden' },
   safe: { flex: 1 },
   column: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center' },
   scroll: { flex: 1 },

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { defaultPackFor } from '@/content';
 import type { Heat } from '@/content/types';
 
-import { challengeUrl, codeToSeed, createChallengeSession, createInviteSession, decodeChallenge, decodeInvite, displayCode, encodeChallenge, encodeInvite, inviteUrl, parseInviteInput } from './link';
+import { challengeUrl, codeToSeed, createChallengeSession, decodeChallenge, displayCode, encodeChallenge, shareLink } from './link';
 import { applyRoundAction, createRound } from './rounds';
 import { createRng } from './random';
 import { clampImpostors, createSession, EMPTY_STATS, makePlayers, recordRoundPlayed, resizeRoster } from './session';
@@ -322,12 +322,18 @@ test('game night streaks follow consecutive days', () => {
   const sameSession = recordRoundPlayed(stats, s, day4, false);
   assert.equal(sameSession.gameNights, stats.gameNights, 'extra rounds do not add game nights');
   assert.equal(sameSession.roundsPlayed, stats.roundsPlayed + 1);
+  assert.equal(sameSession.modeRounds['odd-one-out'], stats.roundsPlayed + 1, 'rounds are counted per mode');
 });
 
 test('challenge links round-trip and reject bad payloads', () => {
   const payload = { version: 1 as const, mode: 'odd-one-out' as const, packId: 'food-kitchen-table', seed: 987654, players: 5 };
   assert.equal(encodeChallenge(payload), 'v=1&m=odd-one-out&p=food-kitchen-table&s=987654&n=5');
   assert.equal(challengeUrl(payload).startsWith('oddly://challenge?'), true);
+  assert.equal(
+    shareLink(payload).startsWith('https://oddly-livid.vercel.app/challenge?'),
+    true,
+    'the shared web link opens the live challenge route',
+  );
   const decoded = decodeChallenge({ m: 'odd-one-out', p: 'food-kitchen-table', s: '987654', n: '5' });
   assert.deepEqual(decoded, payload);
   assert.equal(decodeChallenge({ m: 'dare-dice', p: 'food-kitchen-table', s: '1', n: '2' }), null, 'pack must match mode');
@@ -355,55 +361,31 @@ test('family friendly gathering rounds never surface adult prompts', () => {
   assert.equal(s.settings.familyFriendly, true);
 });
 
-test('own-phone invites round-trip seed, roster and settings', () => {
-  const payload = {
-    version: 2 as const,
-    mode: 'odd-one-out' as const,
-    packId: 'food-kitchen-table',
-    seed: 424242,
-    players: [
-      { name: 'Sam', avatar: 1, ownPhone: false },
-      { name: 'Noor', avatar: 3, ownPhone: true },
-      { name: 'Ada', avatar: 5, ownPhone: true },
-      { name: 'Milo', avatar: 7, ownPhone: false },
-    ],
-    settings: { impostors: 1, blindImpostor: true, timerSeconds: 90, familyFriendly: false, quickDeal: false, skipTokens: 3, heat: 'sweet' as const },
-  };
-  const encoded = encodeInvite(payload);
-  const decoded = decodeInvite({ m: payload.mode, p: payload.packId, s: String(payload.seed), pl: encoded.split('pl=')[1].split('&')[0], st: encoded.split('st=')[1] });
-  assert.ok(decoded);
-  assert.equal(decoded?.seed, 424242);
-  assert.deepEqual(decoded?.players, payload.players);
-  assert.equal(inviteUrl(payload).startsWith('oddly://invite?'), true);
-  // Paste / scan tolerance
-  assert.deepEqual(parseInviteInput(`https://oddly.game/invite?${encoded}`), decoded);
-  assert.deepEqual(parseInviteInput(inviteUrl(payload)), decoded);
-  assert.equal(parseInviteInput('hello world'), null);
-  assert.equal(parseInviteInput(''), null);
-
-  const joined = createInviteSession(payload, 1);
-  assert.equal(joined.mySeatIndex, 1);
-  assert.deepEqual(joined.ownPlayerIds, ['p2', 'p3']);
-  assert.equal(joined.seed, 424242);
-  // Same seed, same deal on every phone
-  const hostRound = createRound({ ...joined, mySeatIndex: null }, createRng(payload.seed));
-  const joinRound = createRound(joined, createRng(payload.seed));
-  assert.equal(hostRound.mode, 'odd-one-out');
-  assert.equal(joinRound.mode, 'odd-one-out');
-  if (hostRound.mode === 'odd-one-out' && joinRound.mode === 'odd-one-out') {
-    assert.equal(joinRound.word, hostRound.word);
-    assert.deepEqual(joinRound.impostorIds, hostRound.impostorIds);
-  }
+test('odd one out for two deals four words: three from one category, one stranger', () => {
+  const s = session('odd-one-out-two', 'couples', 2);
+  const round = createRound(s, createRng(31));
+  assert.equal(round.mode, 'odd-one-out-two');
+  if (round.mode !== 'odd-one-out-two') return;
+  assert.equal(round.words.length, 4);
+  assert.equal(new Set(round.words).size, 4);
+  assert.ok(round.oddIndex >= 0 && round.oddIndex < 4);
+  assert.equal(round.stage, 'pick');
+  assert.ok(round.category.length > 0);
 });
 
-test('skip-secret jumps a joiner phone to its own seat and on to clues', () => {
-  const s = session('odd-one-out', 'friends', 4);
-  let round = createRound(s, createRng(99));
-  if (round.mode !== 'odd-one-out') throw new Error('wrong mode');
-  assert.equal(round.stage, 'secret');
-  round = act(round, { type: 'skip-secret', toIndex: 2 }, s) as typeof round;
-  assert.equal(round.stage, 'secret');
-  assert.equal(round.revealIndex, 2);
-  round = act(round, { type: 'skip-secret', toIndex: 4 }, s) as typeof round;
-  assert.equal(round.stage, 'clues');
+test('odd one out for two scores the pair only when they find the stranger', () => {
+  const s = session('odd-one-out-two', 'couples', 2);
+  let round = createRound(s, createRng(12));
+  if (round.mode !== 'odd-one-out-two') throw new Error('wrong mode');
+  const wrong = (round.oddIndex + 1) % 4;
+  round = act(round, { type: 'pick-word', index: wrong }, s) as typeof round;
+  assert.equal(round.matched, false);
+  assert.equal(round.finished, true);
+  assert.deepEqual(Object.values(round.points), [0, 0], 'a miss scores nothing');
+
+  let second = createRound({ ...s, roundNumber: 1 }, createRng(13));
+  if (second.mode !== 'odd-one-out-two') throw new Error('wrong mode');
+  second = act(second, { type: 'pick-word', index: second.oddIndex }, s) as typeof second;
+  assert.equal(second.matched, true);
+  assert.deepEqual(Object.values(second.points), [1, 1], 'a catch is a point each');
 });
