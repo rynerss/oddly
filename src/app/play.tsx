@@ -14,6 +14,7 @@ import { Sheet } from '@/ui/Sheet';
 import { T } from '@/ui/Type';
 import { OddOneOutRoundView } from '@/screens/OddOneOut';
 import { SameQuestionRoundView } from '@/screens/SameQuestion';
+import { HotSeatRoundView } from '@/screens/HotSeat';
 import { KnowMeRoundView, WhoSaidSorryRoundView } from '@/screens/Couples';
 import { DeeperRoundView } from '@/screens/Deeper';
 import { DareRoundView } from '@/screens/DareDice';
@@ -63,6 +64,8 @@ export default function PlayScreen() {
         return <OddOneOutRoundView session={session} round={round} dispatch={dispatch} />;
       case 'same-question':
         return <SameQuestionRoundView session={session} round={round} dispatch={dispatch} />;
+      case 'hot-seat':
+        return <HotSeatRoundView session={session} round={round} dispatch={dispatch} />;
       case 'who-said-sorry-first':
         return <WhoSaidSorryRoundView session={session} round={round} dispatch={dispatch} />;
       case 'know-me':

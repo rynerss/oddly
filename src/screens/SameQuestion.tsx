@@ -46,6 +46,7 @@ export function SameQuestionRoundView(props: {
         roleNote={t('secret.crewQuestion')}
         holdLabel={t('secret.holdLabelQuestion')}
         holdHint={t('secret.holdHint')}
+        countdownLabel={(seconds) => t('secret.hidesIn', { count: seconds })}
         continueLabel={t('secret.continue')}
         stepLabel={`${round.revealIndex + 1} / ${total}`}
         onReveal={() => sound('reveal')}

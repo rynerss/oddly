@@ -62,6 +62,7 @@ export function OddOneOutRoundView(props: {
         impostor={isImpostor}
         holdLabel={t('secret.holdLabel')}
         holdHint={t('secret.holdHint')}
+        countdownLabel={(seconds) => t('secret.hidesIn', { count: seconds })}
         continueLabel={t('secret.continue')}
         stepLabel={`${round.revealIndex + 1} / ${total}`}
         onReveal={() => sound('reveal')}

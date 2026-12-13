@@ -19,7 +19,7 @@ export type ModeId =
 
 export type Heat = 'sweet' | 'spicy' | 'deep';
 export type Difficulty = 'easy' | 'medium' | 'hard';
-export type PackKind = 'words' | 'question-pairs' | 'prompts' | 'know-me' | 'cards' | 'dares';
+export type PackKind = 'words' | 'question-pairs' | 'prompts' | 'know-me' | 'hot-seat' | 'cards' | 'dares';
 
 export interface WordItem {
   id: string;
@@ -97,6 +97,7 @@ export type WordsPack = PackMeta & { kind: 'words'; items: WordItem[] };
 export type QuestionPairsPack = PackMeta & { kind: 'question-pairs'; items: QuestionPairItem[] };
 export type PromptsPack = PackMeta & { kind: 'prompts'; items: PromptItem[] };
 export type KnowMePack = PackMeta & { kind: 'know-me'; items: KnowMeItem[] };
+export type HotSeatPack = PackMeta & { kind: 'hot-seat'; items: KnowMeItem[] };
 export type CardsPack = PackMeta & { kind: 'cards'; items: CardItem[] };
 export type DaresPack = PackMeta & { kind: 'dares'; items: DareItem[] };
 
@@ -105,6 +106,7 @@ export type ContentPack =
   | QuestionPairsPack
   | PromptsPack
   | KnowMePack
+  | HotSeatPack
   | CardsPack
   | DaresPack;
 

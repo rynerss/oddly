@@ -1,12 +1,11 @@
 # Oddly prototype — what was cut or simplified, and why
 
-Scope of this build: a clickable, fully playable prototype of the complete flow for **Odd One Out, Who Said Sorry First?, Know Me, Deeper, Same Question and Dare Dice**, plus store/support/settings/share/challenge screens. Everything below was deliberately cut or simplified for the prototype; nothing here is a silent omission — the product UI says "Coming soon" where it matters.
+Scope of this build: a clickable, fully playable prototype of the complete flow for **Odd One Out, Same Question, Hot Seat, Who Said Sorry First?, Know Me, Deeper and Dare Dice**, plus store/support/settings/share/challenge screens. Everything below was deliberately cut or simplified for the prototype; nothing here is a silent omission — the product UI says "Coming soon" where it matters.
 
 ## Modes not playable in this build
 
 | Mode | State | Why |
 |---|---|---|
-| **Hot Seat** | Shown in Friends/Gatherings as "Coming soon"; rules card and copy complete; tap does nothing | The brief's acceptance tests only require Odd One Out (4p) and Know Me (2p) end-to-end. Hot Seat needs its own prediction-vote round screen; shipping it half-built would break the "no instructions needed" bar. It's specced (3 steps in `src/i18n`, `available: false` in `src/game/modes.ts`) so it can be added as one round engine + one screen. |
 | **Team Clash** | Shown in Gatherings as "Coming soon"; not playable | Needs team assignment UI, per-team secret screens and cross-team clue trading — the largest single piece of new UX in the brief, and Gatherings already plays Odd One Out/Same Question at 4–20 players without it. |
 | **Odd One Out for Two** | Shown in Couples as "Coming soon"; not playable | The group engine already deals a same-category `decoyWord` for the impostor guess, but the couples variant (both get the word, app inserts a decoy clue, partners hunt it together) is a different round shape. Cut to protect the three required prototype flows. |
 

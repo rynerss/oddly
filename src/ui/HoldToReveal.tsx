@@ -9,9 +9,12 @@ import { Button } from './Button';
 import { Icon } from './Icon';
 import { T } from './Type';
 
+const DEFAULT_HIDE_SECONDS = 8;
+
 /**
  * Pass-the-phone privacy control: the secret is only on screen while a thumb
- * is down, then it auto-hides and advances so the next person never sees it.
+ * is down. Letting go starts a short countdown, then the secret hides but the
+ * round stays on this player, so they can hold again or tap Continue.
  */
 export function HoldToReveal(props: {
   children: React.ReactNode;
@@ -19,6 +22,8 @@ export function HoldToReveal(props: {
   holdLabel: string;
   autoHideSeconds?: number;
   continueLabel: string;
+  /** Formats the "Hides in 8" countdown. Defaults to bare seconds. */
+  countdownLabel?: (seconds: number) => string;
   onContinue: () => void;
   onReveal?: () => void;
 }) {
@@ -39,11 +44,20 @@ export function HoldToReveal(props: {
 
   useEffect(() => clearTimers, []);
 
+  const hide = () => {
+    clearTimers();
+    setHidingIn(null);
+    revealedRef.current = false;
+    setRevealed(false);
+    Animated.timing(fade, { toValue: 0, duration: 120, useNativeDriver: true }).start();
+  };
+
   const show = () => {
     if (revealedRef.current) return;
     clearTimers();
     revealedRef.current = true;
     setRevealed(true);
+    setHidingIn(null);
     revealHaptic();
     props.onReveal?.();
     Animated.timing(fade, { toValue: 1, duration: 120, useNativeDriver: true }).start();
@@ -51,7 +65,9 @@ export function HoldToReveal(props: {
 
   const beginAutoHide = () => {
     if (!revealedRef.current) return;
-    const seconds = props.autoHideSeconds ?? 2;
+    // Restart cleanly so a second press event cannot stack timers.
+    clearTimers();
+    const seconds = Math.max(1, props.autoHideSeconds ?? DEFAULT_HIDE_SECONDS);
     setHidingIn(seconds);
     countdown.current = setInterval(() => {
       setHidingIn((current) => {
@@ -59,14 +75,7 @@ export function HoldToReveal(props: {
         return current > 1 ? current - 1 : 1;
       });
     }, 1000);
-    timer.current = setTimeout(() => {
-      clearTimers();
-      setHidingIn(null);
-      revealedRef.current = false;
-      setRevealed(false);
-      Animated.timing(fade, { toValue: 0, duration: 120, useNativeDriver: true }).start();
-      props.onContinue();
-    }, seconds * 1000);
+    timer.current = setTimeout(hide, seconds * 1000);
   };
 
   const continueNow = () => {
@@ -79,17 +88,19 @@ export function HoldToReveal(props: {
     props.onContinue();
   };
 
+  const countdownText = props.countdownLabel ?? ((seconds: number) => `${seconds}s`);
+
   if (revealed) {
     return (
       <Animated.View style={{ opacity: fade, flex: 1, gap: space.lg }}>
         <View style={styles.revealedWrap}>{props.children}</View>
         <View style={{ gap: space.sm }}>
-          <Button
-            label={hidingIn ? `${props.continueLabel} · ${hidingIn}` : props.continueLabel}
-            onPress={continueNow}
-            variant="secondary"
-            full
-          />
+          {hidingIn !== null ? (
+            <T variant="caption" tone="soft" center>
+              {countdownText(hidingIn)}
+            </T>
+          ) : null}
+          <Button label={props.continueLabel} onPress={continueNow} variant="secondary" full />
           <T variant="caption" tone="faint" center>
             {props.hint}
           </T>
@@ -112,10 +123,7 @@ export function HoldToReveal(props: {
           }
         }}
         onPressIn={show}
-        onPress={() => {
-          show();
-          beginAutoHide();
-        }}
+        onPress={show}
         onPressOut={beginAutoHide}
         style={({ pressed }) => [
           styles.holdButton,
@@ -135,6 +143,7 @@ export function HoldToReveal(props: {
       <T variant="caption" tone="faint" center>
         {props.hint}
       </T>
+      <Button label={props.continueLabel} onPress={continueNow} variant="ghost" full />
     </View>
   );
 }

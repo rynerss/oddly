@@ -8,7 +8,7 @@ import { challengeUrl, codeToSeed, createChallengeSession, createInviteSession, 
 import { applyRoundAction, createRound } from './rounds';
 import { createRng } from './random';
 import { clampImpostors, createSession, EMPTY_STATS, makePlayers, recordRoundPlayed, resizeRoster } from './session';
-import type { GameSettings, Lane, ModeId, Round, SameQuestionRound, Session } from './types';
+import type { GameSettings, HotSeatRound, Lane, ModeId, Round, SameQuestionRound, Session } from './types';
 
 function session(mode: ModeId, lane: Lane, players = 4, overrides: Partial<GameSettings> = {}): Session {
   const filter = { familyFriendly: lane === 'gatherings' };
@@ -127,6 +127,49 @@ test('same question scores the crew when the odd prompt is found', () => {
   missRound = act(missRound, { type: 'accuse', playerId: wrong.id }, missed) as SameQuestionRound;
   missRound = act(missRound, { type: 'submit-vote' }, missed) as SameQuestionRound;
   assert.equal(missRound.points[missRound.oddPlayerId], 2);
+});
+
+test('hot seat: the group predicts the sitter, one point per landing guess', () => {
+  const s = session('hot-seat', 'friends', 4);
+  const dealt = createRound(s, createRng(83));
+  assert.equal(dealt.mode, 'hot-seat');
+  let round = dealt as HotSeatRound;
+  assert.equal(round.stage, 'handoff');
+  assert.equal(round.options.length, 3);
+  const predictors = s.players.filter((player) => player.id !== round.sitterId);
+  assert.equal(predictors.length, 3);
+
+  round = act(round, { type: 'next' }, s) as HotSeatRound;
+  assert.equal(round.stage, 'answer');
+  round = act(round, { type: 'pick-option', index: 1 }, s) as HotSeatRound;
+  assert.equal(round.stage, 'predict');
+  assert.equal(round.answerIndex, 1);
+
+  round = act(round, { type: 'pick-option', index: 1 }, s) as HotSeatRound;
+  round = act(round, { type: 'pick-option', index: 1 }, s) as HotSeatRound;
+  assert.equal(round.stage, 'predict', 'the last predictor still gets a turn');
+  round = act(round, { type: 'pick-option', index: 0 }, s) as HotSeatRound;
+  assert.equal(round.stage, 'result');
+  assert.equal(round.finished, true);
+  assert.deepEqual(round.matchedIds, [predictors[0].id, predictors[1].id]);
+  assert.equal(round.points[predictors[0].id], 1);
+  assert.equal(round.points[predictors[2].id], 0);
+  assert.equal(round.points[round.sitterId], 0, 'a readable sitter scores nothing');
+});
+
+test('hot seat: a sitter nobody reads takes the point', () => {
+  const s = session('hot-seat', 'gatherings', 4);
+  const dealt = createRound(s, createRng(89));
+  assert.equal(dealt.mode, 'hot-seat');
+  let round = dealt as HotSeatRound;
+  round = act(round, { type: 'next' }, s) as HotSeatRound;
+  round = act(round, { type: 'pick-option', index: 0 }, s) as HotSeatRound;
+  for (let i = 0; i < 3; i += 1) {
+    round = act(round, { type: 'pick-option', index: 2 }, s) as HotSeatRound;
+  }
+  assert.equal(round.finished, true);
+  assert.deepEqual(round.matchedIds, []);
+  assert.equal(round.points[round.sitterId], 1);
 });
 
 test('who said sorry first: both partners picking each other is a match', () => {

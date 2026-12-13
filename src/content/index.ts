@@ -8,6 +8,10 @@ import whoSaidSorryFirst from './packs/who-said-sorry-first.json';
 import couplesKnowMe from './packs/couples-know-me.json';
 import couplesDeeper from './packs/couples-deeper.json';
 import dareDiceClassic from './packs/dare-dice-classic.json';
+import hotSeatStarter from './packs/hot-seat-starter.json';
+import naijaScreen from './packs/naija-screen.json';
+import sameQuestionNaija from './packs/same-question-naija.json';
+import knowMeNaija from './packs/know-me-naija.json';
 
 /**
  * Every shipped pack, in store-display order. Adding a pack is one JSON file
@@ -21,6 +25,10 @@ export const PACKS: ContentPack[] = [
   couplesDeeper,
   travelTales,
   dareDiceClassic,
+  hotSeatStarter,
+  naijaScreen,
+  sameQuestionNaija,
+  knowMeNaija,
 ] as unknown as ContentPack[];
 
 const PACKS_BY_ID = new Map(PACKS.map((pack) => [pack.id, pack]));

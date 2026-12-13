@@ -44,6 +44,7 @@ export default function ResultScreen() {
     round.mode === 'odd-one-out' ? t('result.theWord') : t('result.oddQuestion');
   const coupleAnswerLabel = (() => {
     if (round.mode === 'who-said-sorry-first') return t('mode.who-said-sorry-first.tagline');
+    if (round.mode === 'hot-seat') return t('result.hotSeatAnswer');
     if (round.mode === 'know-me') {
       const actor = session.players.find((player) => player.id === round.actorId);
       return t('result.knowMeAnswer', { name: actor?.name ?? '' });
@@ -53,6 +54,9 @@ export default function ResultScreen() {
   })();
   const coupleAnswer = (() => {
     if (round.mode === 'who-said-sorry-first') return round.prompt;
+    if (round.mode === 'hot-seat') {
+      return round.answerIndex !== null ? round.options[round.answerIndex] : '—';
+    }
     if (round.mode === 'know-me') {
       return round.answerIndex !== null ? round.options[round.answerIndex] : '—';
     }
@@ -223,6 +227,7 @@ export default function ResultScreen() {
 
 function nightHeadline(round: Round, t: (key: TKey, vars?: Record<string, string | number>) => string): string {
   if (round.mode === 'deeper') return t('result.cards', { count: round.cardIndex + 1 });
+  if (round.mode === 'hot-seat') return t('result.hotSeatScore', { count: round.matchedIds.length });
   if (round.mode === 'dare-dice') return t('result.dareDone', { count: round.completed.length });
   if (round.mode === 'know-me') return round.matched ? t('result.match') : t('result.noMatch');
   if (round.mode === 'who-said-sorry-first') return round.matched ? t('result.match') : t('result.noMatch');
@@ -324,6 +329,80 @@ function ResultBody({ round, session }: { round: Round; session: Session }) {
           </T>
           <ScoreRows players={session.players} points={round.points} />
         </Card>
+        <Card style={{ gap: space.xs }} tint="sunken">
+          <T variant="label" tone="soft">
+            {t('result.total')}
+          </T>
+          <ScoreRows players={session.players} />
+        </Card>
+      </View>
+    );
+  }
+
+    if (round.mode === 'hot-seat') {
+    const sitter = session.players.find((player) => player.id === round.sitterId);
+    const answer = round.answerIndex !== null ? round.options[round.answerIndex] : '—';
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={styles.hero}>
+          <T variant="label" tone={round.matchedIds.length ? 'good' : 'primary'}>
+            {t('mode.hot-seat.tagline')}
+          </T>
+          <T variant="display">{t('result.hotSeatScore', { count: round.matchedIds.length })}</T>
+          <T variant="small" tone="soft">
+            {round.matchedIds.length
+              ? t('result.hotSeatLanded', { name: sitter?.name ?? '' })
+              : t('result.hotSeatNone', { name: sitter?.name ?? '' })}
+          </T>
+        </View>
+
+        <Card style={{ gap: space.sm }}>
+          <T variant="label" tone="soft">
+            {t('result.hotSeatQuestion')}
+          </T>
+          <T variant="title">{round.question}</T>
+          <View style={[styles.guessRow, { borderTopColor: palette.line }]}>
+            <T variant="body" style={{ flex: 1 }}>
+              {answer}
+            </T>
+            <Chip label={sitter?.name ?? ''} tone="primary" />
+          </View>
+        </Card>
+
+        <Card style={{ gap: space.sm }}>
+          <T variant="label" tone="soft">
+            {t('result.hotSeatGuesses')}
+          </T>
+          {session.players
+            .filter((player) => player.id !== round.sitterId)
+            .map((player) => {
+              const index = round.guesses[player.id];
+              const correct = index !== undefined && index === round.answerIndex;
+              return (
+                <View key={player.id} style={styles.pickLine}>
+                  <Avatar index={player.avatar} size={30} />
+                  <T variant="small" style={{ flex: 1 }} numberOfLines={1}>
+                    {player.name}
+                  </T>
+                  <T variant="small" tone="soft">
+                    {index !== undefined ? round.options[index] : '—'}
+                  </T>
+                  <Chip
+                    label={correct ? t('result.correct') : t('result.wrong')}
+                    tone={correct ? 'good' : 'locked'}
+                  />
+                </View>
+              );
+            })}
+        </Card>
+
+        <Card style={{ gap: space.xs }}>
+          <T variant="label" tone="soft">
+            {t('result.points')}
+          </T>
+          <ScoreRows players={session.players} points={round.points} />
+        </Card>
+
         <Card style={{ gap: space.xs }} tint="sunken">
           <T variant="label" tone="soft">
             {t('result.total')}

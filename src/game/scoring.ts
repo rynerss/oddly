@@ -1,4 +1,4 @@
-import type { OddOneOutRound, SameQuestionRound, Session } from './types';
+import type { HotSeatRound, OddOneOutRound, SameQuestionRound, Session } from './types';
 
 export function normalizeWord(value: string): string {
   return value
@@ -48,6 +48,22 @@ export function scoreSameQuestion(
     }
   } else {
     points[round.oddPlayerId] = 2;
+  }
+  return points;
+}
+
+/**
+ * Hot Seat:
+ * - Every predictor who lands the sitter's answer gets +1.
+ * - If nobody lands it, the sitter gets +1 for being hard to read.
+ */
+export function scoreHotSeat(round: HotSeatRound, session: Session): Record<string, number> {
+  const points: Record<string, number> = Object.fromEntries(session.players.map((player) => [player.id, 0]));
+  for (const [playerId, index] of Object.entries(round.guesses)) {
+    if (index === round.answerIndex) points[playerId] = 1;
+  }
+  if (round.matchedIds.length === 0 && Object.keys(round.guesses).length > 0) {
+    points[round.sitterId] = 1;
   }
   return points;
 }

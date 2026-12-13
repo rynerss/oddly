@@ -79,6 +79,7 @@ export function SecretScreen(props: {
   holdLabel: string;
   holdHint: string;
   continueLabel: string;
+  countdownLabel?: (seconds: number) => string;
   chipLabel: string;
   headerChip: string;
   valueLabel: string;
@@ -107,6 +108,7 @@ export function SecretScreen(props: {
         holdLabel={props.holdLabel}
         hint={props.holdHint}
         continueLabel={props.continueLabel}
+        countdownLabel={props.countdownLabel}
         onContinue={props.onContinue}
         onReveal={props.onReveal}
       >

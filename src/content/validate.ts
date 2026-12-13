@@ -6,6 +6,7 @@ const MODE_FOR_KIND: Record<ContentPack['kind'], string> = {
   'question-pairs': 'same-question',
   prompts: 'who-said-sorry-first',
   'know-me': 'know-me',
+  'hot-seat': 'hot-seat',
   cards: 'deeper',
   dares: 'dare-dice',
 };
@@ -60,7 +61,8 @@ function itemPassesStructuralCheck(pack: ContentPack, item: PackItem): boolean {
       const prompt = item as { text?: string };
       return Boolean(prompt.text?.trim());
     }
-    case 'know-me': {
+    case 'know-me':
+    case 'hot-seat': {
       const know = item as { text?: string; options?: string[] };
       return Boolean(know.text?.trim() && know.options?.length === 3 && know.options.every((o) => o.trim()));
     }

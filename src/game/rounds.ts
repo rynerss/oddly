@@ -3,9 +3,10 @@ import type { CardItem, ContentPack, DareItem, Heat, KnowMeItem, PackItem, Promp
 
 import { clampImpostors } from './session';
 import { pick, pickMany, shuffle, type Rng } from './random';
-import { scoreKnowMe, scoreOddOneOut, scoreSameQuestion, scoreWhoSaidSorry } from './scoring';
+import { scoreHotSeat, scoreKnowMe, scoreOddOneOut, scoreSameQuestion, scoreWhoSaidSorry } from './scoring';
 import type {
   DeeperRound,
+  HotSeatRound,
   KnowMeRound,
   OddOneOutRound,
   Player,
@@ -120,6 +121,27 @@ export function createRound(session: Session, rng: Rng): Round {
       };
       return round;
     }
+    case 'hot-seat': {
+      const pool = usableItems(pack, session).filter(
+        (item): item is KnowMeItem => 'options' in item,
+      );
+      if (!pool.length) throw new MissingContentError(pack.id);
+      const item = pick(pool, rng);
+      const round: HotSeatRound = {
+        ...base,
+        mode: 'hot-seat',
+        stage: 'handoff',
+        question: item.text,
+        options: item.options,
+        sitterId: players[session.roundNumber % players.length].id,
+        answerIndex: null,
+        guesses: {},
+        predictIndex: 0,
+        matchedIds: [],
+        sourceIds: [item.id],
+      };
+      return round;
+    }
     case 'who-said-sorry-first': {
       const pool = usableItems(pack, session).filter((item): item is PromptItem => 'text' in item);
       if (!pool.length) throw new MissingContentError(pack.id);
@@ -203,6 +225,13 @@ export function currentTurnPlayer(round: Round, session: Session): Player {
     case 'odd-one-out':
     case 'same-question':
       return session.players[Math.min(round.revealIndex, session.players.length - 1)];
+    case 'hot-seat': {
+      if (round.stage === 'handoff' || round.stage === 'answer') {
+        return session.players.find((player) => player.id === round.sitterId) ?? session.players[0];
+      }
+      const predictors = session.players.filter((player) => player.id !== round.sitterId);
+      return predictors[Math.min(round.predictIndex, predictors.length - 1)] ?? session.players[0];
+    }
     case 'who-said-sorry-first':
       return session.players[Math.min(round.pickerIndex, session.players.length - 1)];
     case 'know-me': {
@@ -223,6 +252,8 @@ export function applyRoundAction(round: Round, action: RoundAction, session: Ses
       return applyOddOneOut(round, action, session);
     case 'same-question':
       return applySameQuestion(round, action, session);
+    case 'hot-seat':
+      return applyHotSeat(round, action, session);
     case 'who-said-sorry-first':
       return applyWhoSaidSorry(round, action, session);
     case 'know-me':
@@ -363,6 +394,44 @@ function applySameQuestion(round: SameQuestionRound, action: RoundAction, sessio
     };
   }
   return round;
+}
+
+/**
+ * Hot Seat: the sitter answers privately, then every other player
+ * predicts that answer one hand-off at a time.
+ */
+function applyHotSeat(round: HotSeatRound, action: RoundAction, session: Session): HotSeatRound {
+  if (round.stage === 'result') return round;
+  if (action.type === 'next' && round.stage === 'handoff') {
+    return { ...round, stage: 'answer' };
+  }
+  if (action.type !== 'pick-option') return round;
+
+  if (round.stage === 'answer') {
+    return { ...round, stage: 'predict', answerIndex: action.index, predictIndex: 0 };
+  }
+  if (round.stage !== 'predict') return round;
+
+  const predictors = session.players.filter((player) => player.id !== round.sitterId);
+  const predictor = predictors[round.predictIndex];
+  if (!predictor) return round;
+
+  const guesses = { ...round.guesses, [predictor.id]: action.index };
+  const nextIndex = round.predictIndex + 1;
+  if (nextIndex < predictors.length) {
+    return { ...round, guesses, predictIndex: nextIndex };
+  }
+
+  const matchedIds = Object.entries(guesses)
+    .filter(([, index]) => index === round.answerIndex)
+    .map(([playerId]) => playerId);
+  const finishedRound: HotSeatRound = { ...round, guesses, matchedIds };
+  return {
+    ...finishedRound,
+    stage: 'result',
+    finished: true,
+    points: scoreHotSeat(finishedRound, session),
+  };
 }
 
 function applyWhoSaidSorry(

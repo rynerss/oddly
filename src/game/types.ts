@@ -100,6 +100,24 @@ export interface SameQuestionRound extends RoundBase {
   caught: boolean;
 }
 
+export type HotSeatStage = 'handoff' | 'answer' | 'predict' | 'result';
+
+export interface HotSeatRound extends RoundBase {
+  mode: 'hot-seat';
+  stage: HotSeatStage;
+  question: string;
+  options: string[];
+  /** Player in the hot seat this round. */
+  sitterId: string;
+  answerIndex: number | null;
+  /** Predictor id -> option index. */
+  guesses: Record<string, number>;
+  /** Index into the predictors (everyone except the sitter). */
+  predictIndex: number;
+  /** Predictors who picked the sitter's answer. */
+  matchedIds: string[];
+}
+
 export type WhoSaidStage = 'pick' | 'result';
 
 export interface WhoSaidSorryRound extends RoundBase {
@@ -148,6 +166,7 @@ export interface DareDiceRound extends RoundBase {
 export type Round =
   | OddOneOutRound
   | SameQuestionRound
+  | HotSeatRound
   | WhoSaidSorryRound
   | KnowMeRound
   | DeeperRound
