@@ -1,12 +1,11 @@
 # Oddly prototype — what was cut or simplified, and why
 
-Scope of this build: a clickable, fully playable prototype of the complete flow for **Odd One Out, Same Question, Hot Seat, Who Said Sorry First?, Know Me, Deeper and Dare Dice**, plus store/support/settings/share/challenge screens. Everything below was deliberately cut or simplified for the prototype; nothing here is a silent omission — the product UI says "Coming soon" where it matters.
+Scope of this build: a clickable, fully playable prototype of the complete flow for **Odd One Out, Same Question, Hot Seat, Team Clash, Who Said Sorry First?, Know Me, Deeper and Dare Dice**, plus store/support/settings/share/challenge screens. Everything below was deliberately cut or simplified for the prototype; nothing here is a silent omission — the product UI says "Coming soon" where it matters.
 
 ## Modes not playable in this build
 
 | Mode | State | Why |
 |---|---|---|
-| **Team Clash** | Shown in Gatherings as "Coming soon"; not playable | Needs team assignment UI, per-team secret screens and cross-team clue trading — the largest single piece of new UX in the brief, and Gatherings already plays Odd One Out/Same Question at 4–20 players without it. |
 | **Odd One Out for Two** | Shown in Couples as "Coming soon"; not playable | The group engine already deals a same-category `decoyWord` for the impostor guess, but the couples variant (both get the word, app inserts a decoy clue, partners hunt it together) is a different round shape. Cut to protect the three required prototype flows. |
 
 ## Flow simplifications
@@ -14,13 +13,14 @@ Scope of this build: a clickable, fully playable prototype of the complete flow 
 - **Clue capture is optional and manual.** Odd One Out clues are spoken aloud; the app only logs them if the group taps "Log the clues for the share card" and types them at vote time. No voice capture — pass-the-phone party games shouldn't feel like they're recording you, and silent typing keeps the pace.
 - **Impostor guess is multiple-choice (4 options), not free text.** Same-category decoys make it a real decision, it's one-handed, and it avoids spelling/accent friction ("normalizeWord" still strips accents for scoring). Free-text entry is a settings-level change if playtesting wants it.
 - **Who Said Sorry First? forbids picking yourself.** The picker's own tile is disabled and labelled "You". The brief's loop is "both tap a pick secretly, app reveals the match" — mutual picks are the match, and self-picks would only create dead rounds. The engine ignores self-picks as a backstop.
+- **Team Clash trades accusation, not written clues.** Both teams get the same word, each team has one hidden impostor, and clues are spoken (not typed or swapped). Each team then accuses one player from the other team. The brief's cross-team clue trading is a richer flow that needs its own screen; this version keeps one phone in one hand and still scores catching and fooling.
 - **Discussion timer doesn't auto-advance the game.** On expiry it shows "Time's up — go to the vote" and leaves the button to the group. Auto-advancing mid-argument kills the fun; the timer is a nudge, not a referee.
 - **"20-second look" is a tap-through, not an animation/video.** It walks the mode's real steps (same copy as the rules card) with Next/"Let's play". A produced animation can replace it later without changing the flow.
 - **Sheets are bounded in-screen panels, not native modals.** React Native `Modal` overflowed the web viewport during verification (buttons unreachable); the custom `Sheet` keeps everything reachable on web and native at phone sizes.
 
 ## Content & localization simplifications
 
-- **7 packs ship, brief asked for ≥3 samples.** All 7 have ≥30 items (34–40) and validate in tests. Themes covered: food, travel, relationships, everyday/icebreakers. Work, movies and local-culture packs are not written yet — they're one JSON file each (see `docs/CONTENT-PACKS.md`).
+- **12 packs ship, brief asked for ≥3 samples.** All 12 have ≥30 items and validate in tests. Themes covered: food, travel, relationships, everyday/icebreakers, Nigerian food/music/movies, and a Team Clash word pack. Work packs are not written yet — they're one JSON file each (see `docs/CONTENT-PACKS.md`).
 - **UI is fully EN + ES; pack content is EN only.** Pack localization is by sibling pack (`language`/`region` tags), so nothing structural is missing, but no Spanish packs are bundled yet.
 - **No remote/cloud pack sync.** Packs are bundled JSON. The brief marks cloud sync optional; the loader boundary in `src/content/index.ts` is where downloadable packs would slot in.
 

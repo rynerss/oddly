@@ -118,6 +118,30 @@ export interface HotSeatRound extends RoundBase {
   matchedIds: string[];
 }
 
+export type TeamId = 'a' | 'b';
+
+export type TeamClashStage = 'handoff' | 'secret' | 'clues' | 'vote' | 'result';
+
+export interface TeamClashRound extends RoundBase {
+  mode: 'team-clash';
+  stage: TeamClashStage;
+  /** Both teams get the same word. */
+  word: string;
+  category: string;
+  /** Player ids per team, in seat order. */
+  teams: Record<TeamId, string[]>;
+  /** One impostor in each team. */
+  impostorIds: string[];
+  revealIndex: number;
+  secretVisible: boolean;
+  /** Team whose turn it is to accuse the other team. */
+  voteTeam: TeamId;
+  /** Team id -> the player that team accused. */
+  accusations: Record<TeamId, string | null>;
+  /** Accused players that really were impostors. */
+  caughtIds: string[];
+}
+
 export type WhoSaidStage = 'pick' | 'result';
 
 export interface WhoSaidSorryRound extends RoundBase {
@@ -167,6 +191,7 @@ export type Round =
   | OddOneOutRound
   | SameQuestionRound
   | HotSeatRound
+  | TeamClashRound
   | WhoSaidSorryRound
   | KnowMeRound
   | DeeperRound

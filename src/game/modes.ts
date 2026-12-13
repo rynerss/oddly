@@ -33,7 +33,7 @@ export const MODES: ModeMeta[] = [
   { id: 'odd-one-out', lanes: ['friends', 'gatherings'], free: true, minPlayers: 3, maxPlayers: 20, available: true, roundsToWin: 3 },
   { id: 'same-question', lanes: ['friends', 'gatherings'], free: true, minPlayers: 3, maxPlayers: 12, available: true, roundsToWin: 3 },
   { id: 'hot-seat', lanes: ['friends', 'gatherings'], free: true, minPlayers: 4, maxPlayers: 12, available: true, roundsToWin: 3 },
-  { id: 'team-clash', lanes: ['gatherings'], free: true, minPlayers: 6, maxPlayers: 20, available: false, roundsToWin: 3 },
+  { id: 'team-clash', lanes: ['gatherings'], free: true, minPlayers: 6, maxPlayers: 20, available: true, roundsToWin: 3 },
   { id: 'who-said-sorry-first', lanes: ['couples'], free: true, minPlayers: 2, maxPlayers: 2, available: true, roundsToWin: 8 },
   { id: 'know-me', lanes: ['couples'], free: true, minPlayers: 2, maxPlayers: 2, available: true, roundsToWin: 6 },
   { id: 'odd-one-out-two', lanes: ['couples'], free: true, minPlayers: 2, maxPlayers: 2, available: false, roundsToWin: 3 },

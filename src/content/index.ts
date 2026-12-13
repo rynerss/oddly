@@ -12,6 +12,7 @@ import hotSeatStarter from './packs/hot-seat-starter.json';
 import naijaScreen from './packs/naija-screen.json';
 import sameQuestionNaija from './packs/same-question-naija.json';
 import knowMeNaija from './packs/know-me-naija.json';
+import teamClashStarter from './packs/team-clash-starter.json';
 
 /**
  * Every shipped pack, in store-display order. Adding a pack is one JSON file
@@ -29,6 +30,7 @@ export const PACKS: ContentPack[] = [
   naijaScreen,
   sameQuestionNaija,
   knowMeNaija,
+  teamClashStarter,
 ] as unknown as ContentPack[];
 
 const PACKS_BY_ID = new Map(PACKS.map((pack) => [pack.id, pack]));

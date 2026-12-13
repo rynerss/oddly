@@ -8,7 +8,7 @@ Working title **Oddly** (placeholder, rename freely). One phone, no accounts, no
 |---|---|---|---|
 | Couples | 2 | `night` — dark, candlelit | Intimate/funny/a little spicy. Only layout where private handoffs are the default every turn. |
 | Friends | 3–8 | `party` — bright | Bluffing, accusation, banter. |
-| Gatherings | 4–20 | `party` — bright | `familyFriendly` forced on; `quickDeal` on by default. Team Clash designed for this lane, not yet playable. |
+| Gatherings | 4–20 | `party` — bright | `familyFriendly` forced on; `quickDeal` on by default. Team Clash plays in this lane. |
 
 ## Modes
 
@@ -32,13 +32,17 @@ Card deck escalating Sweet → Spicy → Deep. Player picks a starting heat in s
 **Dare Dice (`dare-dice`, Couples, free)**
 Roll a die → intensity 1/2/3 → a dare of that intensity. Complete it (+1 to roller) or spend one of 3 Skip Tokens. Rollers rotate. Low-stakes only.
 
+**Hot Seat (`hot-seat`, Friends + Gatherings, free)**
+One player answers a multiple-choice question privately; every other player predicts that answer, one hand-off at a time. Each correct prediction scores +1; if nobody lands it, the sitter gets +1.
+
+**Team Clash (`team-clash`, Gatherings, free)**
+The app splits the seats into Team One and Team Two (alternating) and hides one impostor in each team. Both teams get the same word; impostors see only the category. Teams say one clue each out loud, then each team accuses one player from the other team. A team that lands the other team's impostor scores +1 each; an impostor nobody accuses escapes with +2. Both sides can score in one round.
+
 ### Designed, shown as locked, not playable this build
 
-- **Hot Seat** (Friends/Gatherings): one person quizzed privately; everyone else secretly predicts. Marked "Coming soon" and does not start a round.
-- **Team Clash** (Gatherings): 2+ teams, one hidden impostor per team; score for catching yours and fooling the others. Marked "Coming soon".
 - **Odd One Out for Two** (Couples): app plays impostor, drops a decoy clue, partners find the fake. Marked "Coming soon". (The engine already deals a same-category `decoyWord` for the group guess; the couples two-player variant is not wired as a playable screen.)
 
-These three are included as full rules cards and i18n copy so the mode picker reads like the shipped product, but they are inert by design (`available: false` in `src/game/modes.ts`).
+It is included as a full rules card and i18n copy so the mode picker reads like the shipped product, but it is inert by design (`available: false` in `src/game/modes.ts`).
 
 ## Core loop & flows
 

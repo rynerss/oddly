@@ -6,7 +6,7 @@ import type { ChallengePayload } from '@/game/link';
 import { displayCode, shareLink, challengeUrl } from '@/game/link';
 import { randomSeed } from '@/game/random';
 import { normalizeWord } from '@/game/scoring';
-import type { Round, Session } from '@/game/types';
+import type { Round, Session, TeamId } from '@/game/types';
 import { useGame } from '@/state/GameProvider';
 import type { TKey } from '@/i18n';
 import { copyText, shareText } from '@/platform/share';
@@ -228,6 +228,7 @@ export default function ResultScreen() {
 function nightHeadline(round: Round, t: (key: TKey, vars?: Record<string, string | number>) => string): string {
   if (round.mode === 'deeper') return t('result.cards', { count: round.cardIndex + 1 });
   if (round.mode === 'hot-seat') return t('result.hotSeatScore', { count: round.matchedIds.length });
+  if (round.mode === 'team-clash') return t('teamclash.scoreSummary', { count: round.caughtIds.length });
   if (round.mode === 'dare-dice') return t('result.dareDone', { count: round.completed.length });
   if (round.mode === 'know-me') return round.matched ? t('result.match') : t('result.noMatch');
   if (round.mode === 'who-said-sorry-first') return round.matched ? t('result.match') : t('result.noMatch');
@@ -395,6 +396,76 @@ function ResultBody({ round, session }: { round: Round; session: Session }) {
               );
             })}
         </Card>
+
+        <Card style={{ gap: space.xs }}>
+          <T variant="label" tone="soft">
+            {t('result.points')}
+          </T>
+          <ScoreRows players={session.players} points={round.points} />
+        </Card>
+
+        <Card style={{ gap: space.xs }} tint="sunken">
+          <T variant="label" tone="soft">
+            {t('result.total')}
+          </T>
+          <ScoreRows players={session.players} />
+        </Card>
+      </View>
+    );
+  }
+
+  if (round.mode === 'team-clash') {
+    const teamName = (team: TeamId) => t(team === 'a' ? 'teamclash.teamA' : 'teamclash.teamB');
+    return (
+      <View style={{ gap: space.md }}>
+        <View style={styles.hero}>
+          <T variant="label" tone={round.caughtIds.length ? 'good' : 'primary'}>
+            {t('mode.team-clash.tagline')}
+          </T>
+          <T variant="display">{t('teamclash.scoreSummary', { count: round.caughtIds.length })}</T>
+        </View>
+
+        <Card style={{ gap: space.sm }}>
+          <T variant="label" tone="soft">
+            {t('result.theWord')}
+          </T>
+          <T variant="display" tone="primary">
+            {round.word}
+          </T>
+          <Chip label={round.category} tone="locked" />
+        </Card>
+
+        {(['a', 'b'] as TeamId[]).map((team) => {
+          const other: TeamId = team === 'a' ? 'b' : 'a';
+          const impostorId = round.impostorIds.find((id) => round.teams[other].includes(id));
+          const impostor = session.players.find((player) => player.id === impostorId);
+          const accusedId = round.accusations[team];
+          const accused = session.players.find((player) => player.id === accusedId);
+          const caught = Boolean(accusedId && round.caughtIds.includes(accusedId));
+          return (
+            <Card key={team} style={{ gap: space.sm }}>
+              <View style={styles.pickLine}>
+                <T variant="label" tone="soft" style={{ flex: 1 }}>
+                  {teamName(team)}
+                </T>
+                <Chip
+                  label={caught ? t('teamclash.caught') : t('teamclash.missed')}
+                  tone={caught ? 'good' : 'locked'}
+                />
+              </View>
+              <AnswerRow
+                label={t('teamclash.impostorLabel', { team: teamName(other) })}
+                value={impostor?.name ?? '—'}
+                avatar={impostor?.avatar ?? 0}
+              />
+              <AnswerRow
+                label={t('teamclash.accusedLabel', { team: teamName(team) })}
+                value={accused?.name ?? '—'}
+                avatar={accused?.avatar ?? 1}
+              />
+            </Card>
+          );
+        })}
 
         <Card style={{ gap: space.xs }}>
           <T variant="label" tone="soft">

@@ -8,7 +8,7 @@ import { challengeUrl, codeToSeed, createChallengeSession, createInviteSession, 
 import { applyRoundAction, createRound } from './rounds';
 import { createRng } from './random';
 import { clampImpostors, createSession, EMPTY_STATS, makePlayers, recordRoundPlayed, resizeRoster } from './session';
-import type { GameSettings, HotSeatRound, Lane, ModeId, Round, SameQuestionRound, Session } from './types';
+import type { GameSettings, HotSeatRound, Lane, ModeId, Round, SameQuestionRound, Session, TeamClashRound } from './types';
 
 function session(mode: ModeId, lane: Lane, players = 4, overrides: Partial<GameSettings> = {}): Session {
   const filter = { familyFriendly: lane === 'gatherings' };
@@ -170,6 +170,61 @@ test('hot seat: a sitter nobody reads takes the point', () => {
   assert.equal(round.finished, true);
   assert.deepEqual(round.matchedIds, []);
   assert.equal(round.points[round.sitterId], 1);
+});
+
+test('team clash: two teams, one impostor each, both can score', () => {
+  const s = session('team-clash', 'gatherings', 6);
+  const dealt = createRound(s, createRng(101));
+  assert.equal(dealt.mode, 'team-clash');
+  let round = dealt as TeamClashRound;
+  assert.equal(round.teams.a.length + round.teams.b.length, 6);
+  assert.equal(round.impostorIds.length, 2);
+  assert.equal(new Set(round.impostorIds).size, 2);
+  assert.ok(round.impostorIds.every((id) => round.teams.a.includes(id) || round.teams.b.includes(id)));
+  assert.equal(round.stage, 'secret', 'quick deal skips the handoff screen');
+
+  round = revealAll(round, s) as TeamClashRound;
+  assert.equal(round.stage, 'clues');
+  round = act(round, { type: 'next' }, s) as TeamClashRound;
+  assert.equal(round.stage, 'vote');
+  assert.equal(round.voteTeam, 'a');
+
+  const bImpostor = round.impostorIds.find((id) => round.teams.b.includes(id))!;
+  round = act(round, { type: 'accuse', playerId: bImpostor }, s) as TeamClashRound;
+  round = act(round, { type: 'submit-vote' }, s) as TeamClashRound;
+  assert.equal(round.voteTeam, 'b', 'the second team still votes');
+
+  const aImpostor = round.impostorIds.find((id) => round.teams.a.includes(id))!;
+  round = act(round, { type: 'accuse', playerId: aImpostor }, s) as TeamClashRound;
+  round = act(round, { type: 'submit-vote' }, s) as TeamClashRound;
+  assert.equal(round.stage, 'result');
+  assert.equal(round.finished, true);
+  assert.deepEqual([...round.caughtIds].sort(), [aImpostor, bImpostor].sort());
+  assert.ok(round.teams.a.every((id) => round.points[id] === 1));
+  assert.ok(round.teams.b.every((id) => round.points[id] === 1));
+});
+
+test('team clash: an impostor nobody accuses escapes with two points', () => {
+  const s = session('team-clash', 'gatherings', 6);
+  let round = createRound(s, createRng(103)) as TeamClashRound;
+  const aImpostor = round.impostorIds.find((id) => round.teams.a.includes(id))!;
+  const bImpostor = round.impostorIds.find((id) => round.teams.b.includes(id))!;
+  const bCrew = round.teams.b.find((id) => id !== bImpostor)!;
+  const aCrew = round.teams.a.find((id) => id !== aImpostor)!;
+
+  round = revealAll(round, s) as TeamClashRound;
+  round = act(round, { type: 'next' }, s) as TeamClashRound;
+  round = act(round, { type: 'accuse', playerId: bCrew }, s) as TeamClashRound;
+  round = act(round, { type: 'submit-vote' }, s) as TeamClashRound;
+  round = act(round, { type: 'accuse', playerId: aCrew }, s) as TeamClashRound;
+  round = act(round, { type: 'submit-vote' }, s) as TeamClashRound;
+
+  assert.equal(round.stage, 'result');
+  assert.deepEqual(round.caughtIds, []);
+  assert.equal(round.points[bImpostor], 2);
+  assert.equal(round.points[aImpostor], 2);
+  assert.equal(round.points[bCrew], 0);
+  assert.equal(round.points[aCrew], 0);
 });
 
 test('who said sorry first: both partners picking each other is a match', () => {

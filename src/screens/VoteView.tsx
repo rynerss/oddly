@@ -19,6 +19,7 @@ export function VoteView(props: {
   max: number;
   onToggle: (playerId: string) => void;
   onReveal: () => void;
+  cta?: string;
   clues?: Record<string, string>;
   onClue?: (playerId: string, clue: string) => void;
 }) {
@@ -101,7 +102,7 @@ export function VoteView(props: {
           tone={props.selected.length === 0 ? 'locked' : 'primary'}
           icon={props.selected.length === 0 ? 'warning' : 'check'}
         />
-        <Button label={t('vote.reveal')} size="lg" full onPress={props.onReveal} disabled={props.selected.length === 0} />
+        <Button label={props.cta ?? t('vote.reveal')} size="lg" full onPress={props.onReveal} disabled={props.selected.length === 0} />
       </View>
     </View>
   );

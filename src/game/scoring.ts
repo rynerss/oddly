@@ -1,4 +1,4 @@
-import type { HotSeatRound, OddOneOutRound, SameQuestionRound, Session } from './types';
+import type { HotSeatRound, OddOneOutRound, SameQuestionRound, Session, TeamClashRound } from './types';
 
 export function normalizeWord(value: string): string {
   return value
@@ -64,6 +64,27 @@ export function scoreHotSeat(round: HotSeatRound, session: Session): Record<stri
   }
   if (round.matchedIds.length === 0 && Object.keys(round.guesses).length > 0) {
     points[round.sitterId] = 1;
+  }
+  return points;
+}
+
+/**
+ * Team Clash:
+ * - A team that accuses the other team's impostor: +1 to each of its own players.
+ * - An impostor who is not accused: +2 for escaping.
+ * Both sides can score in the same round.
+ */
+export function scoreTeamClash(round: TeamClashRound, session: Session): Record<string, number> {
+  const points: Record<string, number> = Object.fromEntries(session.players.map((player) => [player.id, 0]));
+  for (const team of ['a', 'b'] as const) {
+    const accused = round.accusations[team];
+    if (accused && round.caughtIds.includes(accused)) {
+      for (const id of round.teams[team]) points[id] = 1;
+      continue;
+    }
+    const other = team === 'a' ? 'b' : 'a';
+    const impostor = round.impostorIds.find((id) => round.teams[other].includes(id));
+    if (impostor) points[impostor] = 2;
   }
   return points;
 }

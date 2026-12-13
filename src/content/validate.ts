@@ -1,14 +1,14 @@
 import type { ContentPack, Heat, PackItem } from './types';
 
 const HEATS: Heat[] = ['sweet', 'spicy', 'deep'];
-const MODE_FOR_KIND: Record<ContentPack['kind'], string> = {
-  words: 'odd-one-out',
-  'question-pairs': 'same-question',
-  prompts: 'who-said-sorry-first',
-  'know-me': 'know-me',
-  'hot-seat': 'hot-seat',
-  cards: 'deeper',
-  dares: 'dare-dice',
+const MODES_FOR_KIND: Record<ContentPack['kind'], string[]> = {
+  words: ['odd-one-out', 'team-clash'],
+  'question-pairs': ['same-question'],
+  prompts: ['who-said-sorry-first'],
+  'know-me': ['know-me'],
+  'hot-seat': ['hot-seat'],
+  cards: ['deeper'],
+  dares: ['dare-dice'],
 };
 
 /**
@@ -24,7 +24,7 @@ export function validatePack(pack: ContentPack): string[] {
   if (!/^[a-z0-9][a-z0-9-]{2,63}$/.test(pack.id)) fail('id must be lowercase kebab-case');
   if (!pack.title.trim()) fail('missing title');
   if (!pack.lanes.length) fail('missing lanes');
-  if (MODE_FOR_KIND[pack.kind] !== pack.mode) fail(`mode ${pack.mode} does not fit kind ${pack.kind}`);
+  if (!MODES_FOR_KIND[pack.kind].includes(pack.mode)) fail(`mode ${pack.mode} does not fit kind ${pack.kind}`);
   if (!pack.language) fail('missing language tag');
   if (!pack.region) fail('missing region');
   if (pack.heat && !HEATS.includes(pack.heat)) fail(`bad heat ${pack.heat}`);

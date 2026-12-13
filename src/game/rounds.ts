@@ -3,7 +3,7 @@ import type { CardItem, ContentPack, DareItem, Heat, KnowMeItem, PackItem, Promp
 
 import { clampImpostors } from './session';
 import { pick, pickMany, shuffle, type Rng } from './random';
-import { scoreHotSeat, scoreKnowMe, scoreOddOneOut, scoreSameQuestion, scoreWhoSaidSorry } from './scoring';
+import { scoreHotSeat, scoreKnowMe, scoreOddOneOut, scoreSameQuestion, scoreTeamClash, scoreWhoSaidSorry } from './scoring';
 import type {
   DeeperRound,
   HotSeatRound,
@@ -14,6 +14,8 @@ import type {
   RoundAction,
   SameQuestionRound,
   Session,
+  TeamClashRound,
+  TeamId,
   WhoSaidSorryRound,
 } from './types';
 
@@ -142,6 +144,38 @@ export function createRound(session: Session, rng: Rng): Round {
       };
       return round;
     }
+    case 'team-clash': {
+      const word = drawWords(session, pack, rng);
+      const teams: Record<TeamId, string[]> = { a: [], b: [] };
+      players.forEach((player, index) => {
+        teams[index % 2 === 0 ? 'a' : 'b'].push(player.id);
+      });
+      if (!teams.b.length) teams.b = [...teams.a];
+      const impostorIds = (['a', 'b'] as TeamId[])
+        .map((team) => {
+          const members = teams[team]
+            .map((id) => players.find((player) => player.id === id))
+            .filter((player): player is Player => Boolean(player));
+          return members.length ? pick(members, rng).id : null;
+        })
+        .filter((id): id is string => Boolean(id));
+      const round: TeamClashRound = {
+        ...base,
+        mode: 'team-clash',
+        stage: session.settings.quickDeal ? 'secret' : 'handoff',
+        word: word.text,
+        category: word.category,
+        teams,
+        impostorIds,
+        revealIndex: 0,
+        secretVisible: false,
+        voteTeam: 'a',
+        accusations: { a: null, b: null },
+        caughtIds: [],
+        sourceIds: [word.id],
+      };
+      return round;
+    }
     case 'who-said-sorry-first': {
       const pool = usableItems(pack, session).filter((item): item is PromptItem => 'text' in item);
       if (!pool.length) throw new MissingContentError(pack.id);
@@ -224,6 +258,7 @@ export function currentTurnPlayer(round: Round, session: Session): Player {
   switch (round.mode) {
     case 'odd-one-out':
     case 'same-question':
+    case 'team-clash':
       return session.players[Math.min(round.revealIndex, session.players.length - 1)];
     case 'hot-seat': {
       if (round.stage === 'handoff' || round.stage === 'answer') {
@@ -254,6 +289,8 @@ export function applyRoundAction(round: Round, action: RoundAction, session: Ses
       return applySameQuestion(round, action, session);
     case 'hot-seat':
       return applyHotSeat(round, action, session);
+    case 'team-clash':
+      return applyTeamClash(round, action, session);
     case 'who-said-sorry-first':
       return applyWhoSaidSorry(round, action, session);
     case 'know-me':
@@ -432,6 +469,55 @@ function applyHotSeat(round: HotSeatRound, action: RoundAction, session: Session
     finished: true,
     points: scoreHotSeat(finishedRound, session),
   };
+}
+
+/**
+ * Team Clash: two teams share a word, each with one hidden impostor. Each
+ * team says its clues, then accuses one player from the other team.
+ */
+function applyTeamClash(round: TeamClashRound, action: RoundAction, session: Session): TeamClashRound {
+  if (round.stage === 'result') return round;
+  if (action.type === 'skip-secret' && (round.stage === 'secret' || round.stage === 'handoff')) {
+    return { ...round, ...skipSecretTo(round, action.toIndex, session.players.length, 'clues') };
+  }
+  if (action.type === 'reveal' && round.stage === 'secret') {
+    return { ...round, secretVisible: true };
+  }
+  if (action.type === 'hide' && round.stage === 'secret') {
+    const next = advanceSecret(round, session.players.length, session.settings.quickDeal, 'clues');
+    return { ...round, ...next };
+  }
+  if (action.type === 'next' && round.stage === 'handoff') {
+    return { ...round, stage: 'secret', secretVisible: false };
+  }
+  if (action.type === 'next' && round.stage === 'clues') {
+    return { ...round, stage: 'vote', voteTeam: 'a' };
+  }
+  if (action.type === 'accuse' && round.stage === 'vote') {
+    const target: TeamId = round.voteTeam === 'a' ? 'b' : 'a';
+    if (!round.teams[target].includes(action.playerId)) return round;
+    const current = round.accusations[round.voteTeam];
+    return {
+      ...round,
+      accusations: { ...round.accusations, [round.voteTeam]: current === action.playerId ? null : action.playerId },
+    };
+  }
+  if (action.type === 'submit-vote' && round.stage === 'vote') {
+    const accused = round.accusations[round.voteTeam];
+    if (!accused) return round;
+    if (round.voteTeam === 'a') return { ...round, voteTeam: 'b' };
+    const caughtIds = (['a', 'b'] as TeamId[])
+      .map((team) => round.accusations[team])
+      .filter((id): id is string => Boolean(id) && round.impostorIds.includes(id as string));
+    const finishedRound: TeamClashRound = { ...round, caughtIds };
+    return {
+      ...finishedRound,
+      stage: 'result',
+      finished: true,
+      points: scoreTeamClash(finishedRound, session),
+    };
+  }
+  return round;
 }
 
 function applyWhoSaidSorry(

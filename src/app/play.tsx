@@ -15,6 +15,7 @@ import { T } from '@/ui/Type';
 import { OddOneOutRoundView } from '@/screens/OddOneOut';
 import { SameQuestionRoundView } from '@/screens/SameQuestion';
 import { HotSeatRoundView } from '@/screens/HotSeat';
+import { TeamClashRoundView } from '@/screens/TeamClash';
 import { KnowMeRoundView, WhoSaidSorryRoundView } from '@/screens/Couples';
 import { DeeperRoundView } from '@/screens/Deeper';
 import { DareRoundView } from '@/screens/DareDice';
@@ -66,6 +67,8 @@ export default function PlayScreen() {
         return <SameQuestionRoundView session={session} round={round} dispatch={dispatch} />;
       case 'hot-seat':
         return <HotSeatRoundView session={session} round={round} dispatch={dispatch} />;
+      case 'team-clash':
+        return <TeamClashRoundView session={session} round={round} dispatch={dispatch} />;
       case 'who-said-sorry-first':
         return <WhoSaidSorryRoundView session={session} round={round} dispatch={dispatch} />;
       case 'know-me':
@@ -84,7 +87,7 @@ export default function PlayScreen() {
     <Screen
       contentStyle={{
         paddingBottom:
-          round.mode === 'odd-one-out' && round.stage === 'secret'
+          (round.mode === 'odd-one-out' || round.mode === 'team-clash') && round.stage === 'secret'
             ? space.lg
             : round.mode === 'same-question' && round.stage === 'secret'
               ? space.lg
