@@ -63,6 +63,7 @@ export function defaultSettings(lane: Lane, mode: ModeId, packId?: string, heat:
     familyFriendly,
     heat,
     quickDeal: lane === 'gatherings',
+    quickGame: false,
     skipTokens: 3,
   };
 }
@@ -115,9 +116,21 @@ export interface Stats {
   lastPlayedDate: string | null;
   /** Local count of finished rounds per mode, for the Settings recap. */
   modeRounds: Record<string, number>;
+  /** Sum of all points scored on this phone. */
+  totalPoints: number;
+  /** Longest daily streak reached on this phone. */
+  bestStreak: number;
 }
 
-export const EMPTY_STATS: Stats = { gameNights: 0, streak: 0, roundsPlayed: 0, lastPlayedDate: null, modeRounds: {} };
+export const EMPTY_STATS: Stats = {
+  gameNights: 0,
+  streak: 0,
+  roundsPlayed: 0,
+  lastPlayedDate: null,
+  modeRounds: {},
+  totalPoints: 0,
+  bestStreak: 0,
+};
 
 export function dateKey(timestamp: number): string {
   const date = new Date(timestamp);
@@ -141,6 +154,7 @@ export function recordRoundPlayed(
   session: Session,
   now: number,
   isFirstRoundOfSession: boolean,
+  pointsScored = 0,
 ): Stats {
   const today = dateKey(now);
   const last = stats.lastPlayedDate;
@@ -160,6 +174,8 @@ export function recordRoundPlayed(
     roundsPlayed: stats.roundsPlayed + 1,
     lastPlayedDate: today,
     modeRounds,
+    totalPoints: (stats.totalPoints ?? 0) + pointsScored,
+    bestStreak: Math.max(stats.bestStreak ?? 0, streak),
   };
 }
 

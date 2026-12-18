@@ -28,7 +28,7 @@ const TIMERS = [
 ];
 
 export default function SetupScreen() {
-  const params = useLocalSearchParams<{ lane?: string; mode?: string }>();
+  const params = useLocalSearchParams<{ lane?: string; mode?: string; pack?: string }>();
   const lane: Lane = params.lane === 'couples' || params.lane === 'gatherings' ? params.lane : 'friends';
   const mode = (params.mode && MODE_MAP[params.mode as ModeId] ? params.mode : 'odd-one-out') as ModeId;
   const meta = laneMeta(lane);
@@ -43,7 +43,11 @@ export default function SetupScreen() {
     const count = Math.max(seatMin, Math.min(meta.defaultPlayers, seatMax));
     return Array.from({ length: count }, (_, index) => makePlayer(index));
   });
-  const [settings, setSettings] = useState<GameSettings>(() => defaultSettings(lane, mode, undefined, 'sweet'));
+  const [settings, setSettings] = useState<GameSettings>(() => {
+    const requested =
+      params.pack && packsForMode(mode, lane).some((pack) => pack.id === params.pack) ? params.pack : undefined;
+    return defaultSettings(lane, mode, requested, 'sweet');
+  });
   const [editingAvatar, setEditingAvatar] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(
     lane !== 'couples' || mode === 'deeper' || mode === 'dare-dice',
@@ -236,6 +240,20 @@ export default function SetupScreen() {
               />
             </>
           ) : null}
+
+          <SwitchRow
+            label={t('setup.quickGame')}
+            body={t('setup.quickGameBody')}
+            value={settings.quickGame}
+            onValueChange={(value) =>
+              setSettings((current) => ({
+                ...current,
+                quickGame: value,
+                quickDeal: value ? true : current.quickDeal,
+                timerSeconds: value ? 60 : current.timerSeconds,
+              }))
+            }
+          />
 
           {lane !== 'couples' ? (
             <Segmented

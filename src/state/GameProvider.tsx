@@ -1,7 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { isPackPlayable } from '@/content';
+import { isPackPlayable, registerCustomPacks, unregisterCustomPack } from '@/content';
+import { buildCustomPack, customPackId, MIN_CUSTOM_WORDS } from '@/content/custom';
 import type { ContentPack } from '@/content/types';
 import { makeTranslator, type Locale, type Translator } from '@/i18n';
 import { laneForMode, createChallengeSession, type ChallengePayload } from '@/game/link';
@@ -24,10 +25,13 @@ export interface Prefs {
   haptics: boolean;
   bigType: boolean;
   locale: Locale;
+  /** False until the player picks a language on first launch. */
+  localeChosen: boolean;
 }
 
-const DEFAULT_PREFS: Prefs = { sound: true, haptics: true, bigType: false, locale: 'en' };
+const DEFAULT_PREFS: Prefs = { sound: true, haptics: true, bigType: false, locale: 'en', localeChosen: false };
 const STORAGE_KEY = 'oddly:v1';
+const CUSTOM_PACKS_KEY = 'oddly:custom-packs:v1';
 
 interface Persisted {
   prefs: Prefs;
@@ -38,6 +42,9 @@ interface GameApi {
   hydrated: boolean;
   prefs: Prefs;
   stats: Stats;
+  customPacks: ContentPack[];
+  saveCustomPack: (input: { title: string; words: string[] }) => string | null;
+  deleteCustomPack: (id: string) => void;
   session: Session | null;
   round: Round | null;
   roundError: string | null;
@@ -65,6 +72,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [stats, setStats] = useState<Stats>(EMPTY_STATS);
+  const [customPacks, setCustomPacks] = useState<ContentPack[]>([]);
   const [session, setSession] = useState<Session | null>(null);
   const [round, setRound] = useState<Round | null>(null);
   const [roundError, setRoundError] = useState<string | null>(null);
@@ -88,12 +96,22 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
         const raw = await AsyncStorage.getItem(STORAGE_KEY);
         if (raw && !cancelled) {
           const parsed = JSON.parse(raw) as Partial<Persisted>;
-          setPrefs({ ...DEFAULT_PREFS, ...parsed.prefs });
+          setPrefs({ ...DEFAULT_PREFS, ...parsed.prefs, localeChosen: true });
           setStats({
             ...EMPTY_STATS,
             ...parsed.stats,
             modeRounds: { ...(parsed.stats?.modeRounds ?? {}) },
+            totalPoints: parsed.stats?.totalPoints ?? 0,
+            bestStreak: parsed.stats?.bestStreak ?? 0,
           });
+        }
+        const rawPacks = await AsyncStorage.getItem(CUSTOM_PACKS_KEY);
+        if (rawPacks && !cancelled) {
+          const packs = JSON.parse(rawPacks) as ContentPack[];
+          if (Array.isArray(packs)) {
+            registerCustomPacks(packs);
+            setCustomPacks(packs);
+          }
         }
       } catch {
         // Corrupt or unavailable storage falls back to defaults.
@@ -111,6 +129,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     const payload: Persisted = { prefs, stats };
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => {});
   }, [hydrated, prefs, stats]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    AsyncStorage.setItem(CUSTOM_PACKS_KEY, JSON.stringify(customPacks)).catch(() => {});
+  }, [hydrated, customPacks]);
 
   useEffect(() => {
     setHapticsEnabled(prefs.haptics);
@@ -173,7 +196,22 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
           }
         : current,
     );
-    setStats((current) => recordRoundPlayed(current, from, Date.now(), next.roundNumber === 1));
+    const pointsScored = Object.values(next.points).reduce((sum, value) => sum + value, 0);
+    setStats((current) => recordRoundPlayed(current, from, Date.now(), next.roundNumber === 1, pointsScored));
+  }, []);
+
+  const saveCustomPack = useCallback<GameApi['saveCustomPack']>((input) => {
+    if (input.words.length < MIN_CUSTOM_WORDS) return null;
+    const id = customPackId(Date.now().toString(36) + customPacks.length);
+    const pack = buildCustomPack({ id, title: input.title, words: input.words });
+    registerCustomPacks([pack]);
+    setCustomPacks((current) => [pack, ...current.filter((entry) => entry.id !== pack.id)]);
+    return pack.id;
+  }, [customPacks.length]);
+
+  const deleteCustomPack = useCallback<GameApi['deleteCustomPack']>((id) => {
+    unregisterCustomPack(id);
+    setCustomPacks((current) => current.filter((entry) => entry.id !== id));
   }, []);
 
   const dispatch = useCallback<GameApi['dispatch']>(
@@ -217,6 +255,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const clearData = useCallback(async () => {
+    for (const pack of customPacks) unregisterCustomPack(pack.id);
+    setCustomPacks([]);
     setPrefs(DEFAULT_PREFS);
     setStats(EMPTY_STATS);
     setSession(null);
@@ -226,13 +266,16 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore unavailable storage.
     }
-  }, []);
+  }, [customPacks]);
 
   const api = useMemo<GameApi>(
     () => ({
       hydrated,
       prefs,
       stats,
+      customPacks,
+      saveCustomPack,
+      deleteCustomPack,
       session,
       round,
       roundError,
@@ -263,6 +306,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       prefs,
       stats,
+      customPacks,
+      saveCustomPack,
+      deleteCustomPack,
       session,
       round,
       roundError,

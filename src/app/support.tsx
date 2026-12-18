@@ -33,6 +33,11 @@ export default function SupportScreen() {
     if (!ok) setError(t('support.openFailed'));
   };
 
+  const requestPack = async () => {
+    const url = 'mailto:daenlabslimited@gmail.com?subject=Oddly%20pack%20feature%20request';
+    window.open(url, '_blank');
+  };
+
   return (
     <Screen footer={<BottomNav />}>
       <TopBar title={t('support.title')} />
@@ -83,6 +88,14 @@ export default function SupportScreen() {
           {t('support.oneTime')}
         </T>
       </View>
+
+      <View style={{ gap: space.sm }}>
+        <Button
+          label={t('store.requestPack')}
+          variant="ghost"
+          onPress={requestPack}
+        />
+        </View>
     </Screen>
   );
 }

@@ -86,5 +86,6 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: radius.pill,
     alignSelf: 'flex-start',
+    minWidth: 0,
   },
 });

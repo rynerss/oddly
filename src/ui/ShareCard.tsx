@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { SITE_URL } from '@/game/link';
 import { useGame } from '@/state/GameProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
@@ -31,6 +32,8 @@ export function ShareCard(props: ShareCardProps) {
   const { palette } = useTheme();
   const [revealed, setRevealed] = useState(false);
   const group = props.variant === 'group';
+  // The shared PNG needs a way back to the app; show the web address on the card.
+  const site = SITE_URL.replace(/^https?:\/\//, '');
 
   return (
     <View style={styles.wrap} accessibilityLabel={t('share.roundCard')}>
@@ -119,7 +122,7 @@ export function ShareCard(props: ShareCardProps) {
 
         <View style={styles.cardFoot}>
           <T variant="caption" style={{ color: '#FFF3E4', opacity: 0.85, flex: 1 }}>
-            {props.clues?.length ? t('share.challenge') : t('share.reelHint')}
+            {t('share.cardLink', { site })}
           </T>
           <View style={[styles.brandPill, { backgroundColor: palette.sun }]}>
             <T variant="label" style={{ color: '#2C1A05' }}>

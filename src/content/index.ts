@@ -17,6 +17,12 @@ import teamClashStarter from './packs/team-clash-starter.json';
 import naijaLife from './packs/naija-life.json';
 import fiestaPalabras from './packs/fiesta-palabras.json';
 import twoOfUs from './packs/two-of-us.json';
+import christmasParty from './packs/christmas-party.json';
+import newYearParty from './packs/new-year-party.json';
+import roadTrip from './packs/road-trip.json';
+import weddingParty from './packs/wedding-party.json';
+import babyShower from './packs/baby-shower.json';
+import officeParty from './packs/office-party.json';
 
 /**
  * Every shipped pack, in store-display order. Adding a pack is one JSON file
@@ -39,12 +45,37 @@ export const PACKS: ContentPack[] = [
   knowMeNaija,
   teamClashStarter,
   twoOfUs,
+  christmasParty,
+  newYearParty,
+  roadTrip,
+  weddingParty,
+  babyShower,
+  officeParty,
 ] as unknown as ContentPack[];
 
-const PACKS_BY_ID = new Map(PACKS.map((pack) => [pack.id, pack]));
+let packsById = new Map(PACKS.map((pack) => [pack.id, pack]));
+
+/**
+ * Custom packs live beside the shipped packs so the store, setup and round
+ * engine all find them with no code change. GameProvider calls this on load.
+ */
+export function registerCustomPacks(packs: ContentPack[]): void {
+  for (const pack of packs) {
+    const index = PACKS.findIndex((entry) => entry.id === pack.id);
+    if (index >= 0) PACKS[index] = pack;
+    else PACKS.unshift(pack);
+  }
+  packsById = new Map(PACKS.map((pack) => [pack.id, pack]));
+}
+
+export function unregisterCustomPack(id: string): void {
+  const index = PACKS.findIndex((entry) => entry.id === id);
+  if (index >= 0) PACKS.splice(index, 1);
+  packsById = new Map(PACKS.map((pack) => [pack.id, pack]));
+}
 
 export function getPack(id: string): ContentPack | undefined {
-  return PACKS_BY_ID.get(id);
+  return packsById.get(id);
 }
 
 export function packsForMode(mode: ModeId, lane?: Lane): ContentPack[] {

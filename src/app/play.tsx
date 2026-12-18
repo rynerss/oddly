@@ -9,6 +9,7 @@ import { useSound } from '@/platform/SoundProvider';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
 import { Screen } from '@/ui/Screen';
 import { Sheet } from '@/ui/Sheet';
 import { T } from '@/ui/Type';
@@ -27,6 +28,7 @@ export default function PlayScreen() {
   const { palette } = useTheme();
   const sound = useSound();
   const [endOpen, setEndOpen] = useState(false);
+  const [passedFor, setPassedFor] = useState<string | null>(null);
 
   useEffect(() => {
     if (round?.finished) router.replace('/result');
@@ -55,6 +57,37 @@ export default function PlayScreen() {
             {t('common.loading')}
           </T>
           <Button label={t('common.back')} onPress={() => router.replace('/')} full />
+        </View>
+      </Screen>
+    );
+  }
+
+  // First-round start screen for groups: one big "pass the phone" beat.
+  if (session.lane !== 'couples' && round.roundNumber === 1 && passedFor !== session.id) {
+    return (
+      <Screen>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg }}>
+          <View
+            style={{
+              width: 112,
+              height: 112,
+              borderRadius: 56,
+              backgroundColor: palette.primary + '16',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Icon name="phone" size={56} color={palette.primary} />
+          </View>
+          <T variant="hero" center>
+            {t('pass.title')}
+          </T>
+          <T variant="body" tone="soft" center>
+            {t('pass.body')}
+          </T>
+          <View style={{ alignSelf: 'stretch', marginTop: space.md }}>
+            <Button label={t('pass.cta')} size="lg" full onPress={() => setPassedFor(session.id)} />
+          </View>
         </View>
       </Screen>
     );

@@ -1,12 +1,14 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
 
 import { LANES } from '@/game/modes';
 import { decodeChallenge } from '@/game/link';
+import { dailyQuestion } from '@/game/daily';
 import type { Lane } from '@/game/types';
 import { useGame } from '@/state/GameProvider';
 import { Avatar } from '@/ui/Avatar';
+import { Button } from '@/ui/Button';
 import { Card, Chip } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
 import { BottomNav } from '@/ui/BottomNav';
@@ -28,6 +30,7 @@ export default function LanePicker() {
   // cannot bounce / -> /play -> / forever.
   const redirectedKey = useRef<string | null>(null);
   const pathname = usePathname();
+  const daily = useMemo(() => dailyQuestion(), []);
 
   useEffect(() => {
     if (handledLink.current) return;
@@ -74,6 +77,7 @@ export default function LanePicker() {
             Oddly
           </T>
         </View>
+        <Button label={t('quick.cta')} variant="secondary" size="sm" onPress={() => router.push('/how-to-play')} />
       </View>
 
       <View style={{ gap: space.sm }}>
@@ -127,6 +131,29 @@ export default function LanePicker() {
           );
         })}
       </View>
+
+      {daily ? (
+        <Card style={{ gap: space.sm }}>
+          <T variant="label" tone="primary">
+            {t('daily.kicker')}
+          </T>
+          <T variant="headline">{daily.text}</T>
+          <T variant="caption" tone="faint">
+            {t('daily.sub')}
+          </T>
+          <Button
+            label={t('daily.cta')}
+            variant="secondary"
+            size="sm"
+            onPress={() =>
+              router.push({
+                pathname: '/setup',
+                params: { lane: 'couples', mode: 'who-said-sorry-first', pack: daily.packId },
+              })
+            }
+          />
+        </Card>
+      ) : null}
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         <View style={styles.flame}>

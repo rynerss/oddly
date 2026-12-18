@@ -80,6 +80,18 @@ export default function SettingsScreen() {
             </T>
             <Chip label={t('common.round', { count: stats.roundsPlayed })} tone="locked" />
           </View>
+          <View style={styles.row}>
+            <T variant="small" style={{ flex: 1 }}>
+              {t('settings.totalPoints')}
+            </T>
+            <Chip label={`${stats.totalPoints ?? 0}`} tone="locked" />
+          </View>
+          <View style={styles.row}>
+            <T variant="small" style={{ flex: 1 }}>
+              {t('settings.bestStreak')}
+            </T>
+            <Chip label={`${stats.bestStreak ?? 0}`} tone="locked" />
+          </View>
           {modeRows.length ? (
             modeRows.map((row) => (
               <View key={row.id} style={styles.row}>

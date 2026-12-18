@@ -24,6 +24,8 @@ export interface GameSettings {
   heat: Heat;
   /** Skip handoff screens between players in large groups. */
   quickDeal: boolean;
+  /** Short game: 60-second timer and no hand-off screens. */
+  quickGame: boolean;
   skipTokens: number;
 }
 

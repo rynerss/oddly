@@ -1,9 +1,10 @@
-import React, { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 
+import { getPack } from '@/content';
 import type { ChallengePayload } from '@/game/link';
-import { displayCode, shareLink, challengeUrl } from '@/game/link';
+import { displayCode, shareLink } from '@/game/link';
 import { randomSeed } from '@/game/random';
 import { normalizeWord } from '@/game/scoring';
 import type { Round, Session, TeamId } from '@/game/types';
@@ -11,6 +12,14 @@ import { useGame } from '@/state/GameProvider';
 import type { TKey } from '@/i18n';
 import { copyText, shareText } from '@/platform/share';
 import { shareViewImage } from '@/platform/shareImage';
+import {
+  canPromptInstall,
+  dismissInstall,
+  installDismissed,
+  isIosSafari,
+  isStandalone,
+  promptInstall,
+} from '@/platform/install';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, space } from '@/theme/tokens';
 import { Avatar } from '@/ui/Avatar';
@@ -31,15 +40,24 @@ export default function ResultScreen() {
   const [copied, setCopied] = useState(false);
   const [shareError, setShareError] = useState(false);
   const [imageNote, setImageNote] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const seed = useMemo(() => randomSeed(), [round?.id]);
 
   if (!session || !round) return <Redirect href="/" />;
 
-  const challenge: ChallengePayload | null =
-    round.mode === 'odd-one-out' || round.mode === 'same-question'
-      ? { version: 1, mode: round.mode, packId: round.packId, seed, players: session.players.length }
-      : null;
+  // Every mode can be challenged: the link carries the mode, pack and seed.
+  const challenge: ChallengePayload = {
+    version: 1,
+    mode: round.mode,
+    packId: round.packId,
+    seed,
+    players: session.players.length,
+  };
+  const link = shareLink(challenge);
+  const group = round.mode === 'odd-one-out' || round.mode === 'same-question';
+  const headline = nightHeadline(round, t);
+  const packTitle = getPack(round.packId)?.title ?? '';
 
   const groupAnswer =
     round.mode === 'odd-one-out' ? round.word : round.mode === 'same-question' ? round.oddPrompt : '';
@@ -82,19 +100,28 @@ export default function ResultScreen() {
                 : undefined;
 
   const onCopy = async () => {
-    if (!challenge) return;
-    const ok = await copyText(challengeUrl(challenge));
+    // Copy the web link: it opens on any phone, not only a phone with the app.
+    const ok = await copyText(link);
     setCopied(ok);
     setShareError(!ok);
     if (ok) setTimeout(() => setCopied(false), 2200);
   };
 
-  const onShare = async () => {
-    if (!challenge) return;
-    const result = await shareText(t('share.challenge'), shareLink(challenge));
-    setCopied(result === 'copied');
+  const runShare = async (message: string) => {
+    const result = await shareText(message, link);
     setShareError(result === 'failed');
+    setShareNote(result === 'copied' ? t('share.copied') : null);
   };
+
+  const onShareRound = () => runShare(t('share.roundMessage', { headline }));
+
+  const onChallenge = () =>
+    runShare(
+      t('share.challengeMessage', {
+        mode: t(`mode.${round.mode}.title` as TKey),
+        pack: packTitle,
+      }),
+    );
 
   const onShareImage = async () => {
     const result = await shareViewImage(cardRef, t('share.roundCard'));
@@ -135,80 +162,78 @@ export default function ResultScreen() {
 
       <ResultBody round={round} session={session} />
 
-      {challenge ? (
-        <View style={{ gap: space.md }}>
-          <View style={styles.sectionHead}>
-            <T variant="label" tone="soft">
-              {t('result.share')}
-            </T>
-            <Chip label={t('share.code', { code: displayCode(seed) })} tone="locked" />
-          </View>
-          <View ref={cardRef} collapsable={false}>
-            <ShareCard
-              variant="group"
-              kicker={t(`mode.${round.mode}.title` as TKey)}
-              headline={round.mode === 'odd-one-out' ? t('share.headlineOdd') : t('share.headlineSame')}
-              clues={groupClues?.filter((clue) => clue.text?.trim())}
-              answerLabel={groupAnswerLabel}
-              answer={groupAnswer}
-              code={displayCode(seed)}
-              players={session.players}
-            />
-          </View>
-          <View style={styles.shareRow}>
-            <Button label={copied ? t('share.copied') : t('share.copy')} onPress={onCopy} style={{ flex: 1 }} icon={<Icon name="copy" size={16} color={palette.primaryInk} />} />
-            <Button
-              label={t('share.share')}
-              variant="secondary"
-              onPress={onShare}
-              style={{ flex: 1 }}
-              icon={<Icon name="share" size={16} color={palette.ink} />}
-            />
-          </View>
+      {session.lane === 'couples' ? <ReactionCard text={reactionFor(round, t)} label={t('reaction.label')} /> : null}
+
+      <View style={{ gap: space.md }}>
+        <View style={styles.sectionHead}>
+          <T variant="label" tone="soft">
+            {t('result.share')}
+          </T>
+          <Chip label={t('share.code', { code: displayCode(seed) })} tone="locked" />
+        </View>
+        <View ref={cardRef} collapsable={false}>
+          <ShareCard
+            variant={group ? 'group' : 'couple'}
+            kicker={t(`mode.${round.mode}.title` as TKey)}
+            headline={headline}
+            clues={groupClues?.filter((clue) => clue.text?.trim())}
+            answerLabel={group ? groupAnswerLabel : coupleAnswerLabel}
+            answer={group ? groupAnswer : coupleAnswer}
+            code={displayCode(seed)}
+            players={session.players}
+          />
+        </View>
+        <Button
+          label={t('share.shareRound')}
+          size="lg"
+          full
+          onPress={onShareRound}
+          icon={<Icon name="share" size={16} color={palette.primaryInk} />}
+        />
+        <View style={styles.shareRow}>
+          <Button
+            label={copied ? t('share.copied') : t('share.copy')}
+            variant="secondary"
+            onPress={onCopy}
+            style={{ flex: 1 }}
+            size="sm"
+            icon={<Icon name="copy" size={16} color={palette.ink} />}
+          />
+          <Button
+            label={t('share.share')}
+            variant="secondary"
+            onPress={() => runShare(t('share.challenge'))}
+            style={{ flex: 1 }}
+            size="sm"
+            icon={<Icon name="share" size={16} color={palette.ink} />}
+          />
+        </View>
+        <View style={styles.shareRow}>
+          <Button
+            label={t('share.challengeFriend')}
+            variant="secondary"
+            onPress={onChallenge}
+            style={{ flex: 1 }}
+            size="sm"
+          />
           <Button
             label={t('share.image')}
             variant="secondary"
-            full
             onPress={onShareImage}
-            icon={<Icon name="share" size={16} color={palette.ink} />}
+            style={{ flex: 1 }}
+            size="sm"
           />
-          <T variant="caption" tone="faint" center>
-            {imageNote ?? (shareError ? t('challenge.bad') : t('share.hint'))}
-          </T>
         </View>
-      ) : (
-        <View style={{ gap: space.md }}>
-          <View style={styles.sectionHead}>
-            <T variant="label" tone="soft">
-              {t('result.streak', { count: Math.max(1, stats.streak) })}
-            </T>
-            <Chip label={t('share.roundCard')} tone="locked" />
-          </View>
-          <View ref={cardRef} collapsable={false}>
-            <ShareCard
-              variant="couple"
-              kicker={t(`mode.${round.mode}.title` as TKey)}
-              headline={nightHeadline(round, t)}
-              answerLabel={coupleAnswerLabel}
-              answer={coupleAnswer}
-              code={`#${stats.gameNights}`}
-              players={session.players}
-            />
-          </View>
-          <Button
-            label={t('share.image')}
-            variant="secondary"
-            full
-            onPress={onShareImage}
-            icon={<Icon name="share" size={16} color={palette.ink} />}
-          />
-          <T variant="caption" tone="faint" center>
-            {imageNote ?? t('share.reelHint')}
-          </T>
-        </View>
-      )}
+        <T variant="caption" tone="faint" center>
+          {imageNote ?? shareNote ?? (shareError ? t('challenge.bad') : t('share.hint'))}
+        </T>
+      </View>
+
+      <SessionRecap />
 
       <SupportNudge />
+
+      <InstallNudge />
 
     </Screen>
     <Sheet visible={rematchOpen} onClose={() => setRematchOpen(false)} closeLabel={t('common.close')}>
@@ -253,15 +278,130 @@ export default function ResultScreen() {
   );
 }
 
-function nightHeadline(round: Round, t: (key: TKey, vars?: Record<string, string | number>) => string): string {
-  if (round.mode === 'odd-one-out-two') return round.matched ? t('oo2.found') : t('oo2.missed');
-  if (round.mode === 'deeper') return t('result.cards', { count: round.cardIndex + 1 });
-  if (round.mode === 'hot-seat') return t('result.hotSeatScore', { count: round.matchedIds.length });
-  if (round.mode === 'team-clash') return t('teamclash.scoreSummary', { count: round.caughtIds.length });
-  if (round.mode === 'dare-dice') return t('result.dareDone', { count: round.completed.length });
-  if (round.mode === 'know-me') return round.matched ? t('result.match') : t('result.noMatch');
-  if (round.mode === 'who-said-sorry-first') return round.matched ? t('result.match') : t('result.noMatch');
-  return t('result.streak', { count: 1 });
+type Translate = (key: TKey, vars?: Record<string, string | number>) => string;
+
+/** Short headlines that name the joke, so a shared card gets a laugh first. */
+function nightHeadline(round: Round, t: Translate): string {
+  switch (round.mode) {
+    case 'odd-one-out':
+      return round.crewWon ? t('funny.oddWin') : t('funny.oddLose');
+    case 'same-question':
+      return round.caught ? t('funny.sameWin') : t('funny.sameLose');
+    case 'hot-seat':
+      return t('funny.hot', { count: round.matchedIds.length });
+    case 'team-clash':
+      return t('funny.team', { count: round.caughtIds.length });
+    case 'know-me':
+      return round.matched ? t('funny.knowMatch') : t('funny.knowMiss');
+    case 'who-said-sorry-first':
+      return round.matched ? t('funny.sorryMatch') : t('funny.sorryMiss');
+    case 'odd-one-out-two':
+      return round.matched ? t('funny.oo2Win') : t('funny.oo2Miss');
+    case 'deeper':
+      return t('funny.deeper');
+    case 'dare-dice':
+      return t('funny.dare', { count: round.completed.length });
+    default:
+      return 'Oddly';
+  }
+}
+
+/** One animated reaction line for the couple, chosen by the round result. */
+function reactionFor(round: Round, t: Translate): string {
+  switch (round.mode) {
+    case 'know-me':
+    case 'who-said-sorry-first':
+      return round.matched ? t('reaction.mindReaders') : t('reaction.chaos');
+    case 'odd-one-out-two':
+      return round.matched ? t('reaction.together') : t('reaction.stranger');
+    case 'hot-seat':
+      return round.matchedIds.length ? t('reaction.mindReaders') : t('reaction.sofa');
+    case 'deeper':
+      return t('reaction.deep');
+    case 'dare-dice':
+      return t('reaction.dice');
+    default:
+      return t('reaction.chaos');
+  }
+}
+
+function ReactionCard({ text, label }: { text: string; label: string }) {
+  const { palette } = useTheme();
+  const [anim] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.spring(anim, { toValue: 1, useNativeDriver: true, friction: 5, tension: 80 }).start();
+  }, [anim]);
+  const scale = anim.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] });
+  const rotate = anim.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '0deg'] });
+  return (
+    <Animated.View
+      accessible
+      accessibilityLabel={`${label}. ${text}`}
+      style={{ opacity: anim, transform: [{ scale }, { rotate }] }}
+    >
+      <Card style={{ gap: space.xs, backgroundColor: palette.accent + '14', borderColor: palette.accent + '44' }}>
+        <T variant="label" tone="accent">
+          {label}
+        </T>
+        <T variant="headline">{text}</T>
+      </Card>
+    </Animated.View>
+  );
+}
+
+function SessionRecap() {
+  const { t, session } = useGame();
+  if (!session) return null;
+  const rounds = Math.max(1, session.roundNumber);
+  return (
+    <Card style={{ gap: space.xs }} tint="sunken">
+      <T variant="label" tone="soft">
+        {t('result.recapTitle')}
+      </T>
+      <T variant="bodyBold">{t('result.recap', { rounds, args: Math.max(0, rounds - 1) })}</T>
+    </Card>
+  );
+}
+
+/** Web-only: ask to install after the first finished round, never on load. */
+function InstallNudge() {
+  const { t, stats } = useGame();
+  const [hidden, setHidden] = useState(() => installDismissed());
+  if (Platform.OS !== 'web' || stats.roundsPlayed < 1 || hidden || isStandalone()) return null;
+  const canPrompt = canPromptInstall();
+  const ios = isIosSafari();
+  if (!canPrompt && !ios) return null;
+  return (
+    <Card style={{ gap: space.sm }}>
+      <T variant="headline">{t('install.title')}</T>
+      <T variant="small" tone="soft">
+        {canPrompt ? t('install.body') : t('install.ios')}
+      </T>
+      <View style={styles.shareRow}>
+        {canPrompt ? (
+          <Button
+            label={t('install.cta')}
+            size="sm"
+            style={{ flex: 1 }}
+            onPress={async () => {
+              const result = await promptInstall();
+              if (result === 'prompted') setHidden(true);
+            }}
+          />
+        ) : null}
+        <Button
+          label={t('install.later')}
+          variant="secondary"
+          size="sm"
+          style={{ flex: 1 }}
+          onPress={() => {
+            dismissInstall();
+            setHidden(true);
+          }}
+        />
+      </View>
+    </Card>
+  );
 }
 
 function ResultBody({ round, session }: { round: Round; session: Session }) {

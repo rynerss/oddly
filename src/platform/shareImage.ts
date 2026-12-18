@@ -35,10 +35,14 @@ export async function shareViewImage(
       return 'shared';
     }
     if (web && typeof document !== 'undefined') {
+      // An anchor with `download` saves the PNG and keeps the app on screen.
       const link = document.createElement('a');
       link.href = uri;
       link.download = 'oddly-round.png';
+      link.rel = 'noopener';
+      document.body.appendChild(link);
       link.click();
+      link.remove();
       return 'saved';
     }
     return 'failed';

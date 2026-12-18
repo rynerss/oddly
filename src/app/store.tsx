@@ -73,6 +73,14 @@ export default function StoreScreen() {
         </Card>
       ) : null}
 
+      <Button
+        label={t('store.makeOwn')}
+        variant="secondary"
+        full
+        onPress={() => router.push('/custom-pack')}
+        icon={<Icon name="plus" size={16} color={palette.ink} />}
+      />
+
       <View style={{ gap: space.md }}>
         <Segmented<LaneFilter>
           label={t('store.filterLane')}
